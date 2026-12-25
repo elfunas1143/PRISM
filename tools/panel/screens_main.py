@@ -7,8 +7,8 @@ def orb_main(i):
 <linearGradient id="{i}cap" x1="0" y1="1" x2=".9" y2="0"><stop offset="0" stop-color="#3fae1c" stop-opacity=".45"/><stop offset=".6" stop-color="#8ed62a" stop-opacity=".62"/><stop offset="1" stop-color="#d3f04a" stop-opacity=".8"/></linearGradient>
 <linearGradient id="{i}cap2" x1="0" y1="0" x2="1" y2=".7"><stop offset="0" stop-color="#c8ee4c" stop-opacity=".75"/><stop offset=".5" stop-color="#56b422" stop-opacity=".5"/><stop offset="1" stop-color="#a9e23a" stop-opacity=".7"/></linearGradient>
 <linearGradient id="{i}fin" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#1c9a26" stop-opacity=".62"/><stop offset="1" stop-color="#0a5a14" stop-opacity=".22"/></linearGradient></defs>'''
-    # anillos lejanos y aletas
-    o+='<g>'+path('M158 262A178 200 0 0 1 398 112L388 136A158 176 0 0 0 186 270Z','#127a1c',op=.26)
+    # anillos lejanos y aletas: giran al moverse entre las opciones
+    o+=M('main-rings')+'<g>'+path('M158 262A178 200 0 0 1 398 112L388 136A158 176 0 0 0 186 270Z','#127a1c',op=.26)
     o+=path('M122 310A214 226 0 0 1 300 84','none','#0f7a1a',10,.13)+path('M128 350A206 220 0 0 0 330 528','none','#0f7a1a',12,.13)
     o+=path('M190 470A170 170 0 0 0 420 498L408 520A190 190 0 0 1 172 480Z','#127a1c',op=.24)
     o+=path('M352 122C420 122 494 180 507 300C512 400 460 520 360 556','none','#2fa22a',1.6,.6)
@@ -39,8 +39,14 @@ def emblem_x(i):
     for (a,b),c in zip(arms,['#dfe6cf','#e8ecc8','#eef2da','#d9deb0']): o+=path(b,c,op=.9)
     return o+'</g>'
 def emblem_p(i):
-    o=path('M313 240L386 366H240Z','#8a930e',op=.95)+path('M313 240L313 324L240 366Z','#6d7a0c')+path('M240 366L313 324L386 366Z','#a5a81a')
-    return o+path('M313 240L386 366H240Z','none','#eef2da',4,.9,'stroke-linejoin="miter"')+path('M313 242V324L242 365M313 324L384 365','none','#e3e8c4',2.4,.8)
+    # el icono de PRISM (el cubo dentro del hexágono, prism-emblem.png) en verdes: las mismas líneas, en un cuadro de 1024
+    hexa='M512 73L893 293V733L512 953L131 733V293Z'; cube='M512 277L716 395V630L512 740L308 630V395Z'
+    inner=cube+'M308 395L512 511L716 395M512 511V740M308 395L146 302M716 395L878 302M512 740V925'
+    o=f'<defs><linearGradient id="{i}pr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e4ffb0"/><stop offset=".45" stop-color="#8fe03a"/><stop offset="1" stop-color="#1f8f22"/></linearGradient></defs>'
+    o+='<g transform="translate(316 312) scale(.205) translate(-512 -512)">'
+    o+=path(hexa,'#0a4a12',op=.5)+path('M512 73L893 293L716 395L512 277L308 395L131 293Z','#6fd02a',op=.28)+path('M512 511L716 395V630L512 740Z','#021f06',op=.45)+path('M308 395L512 511V740L308 630Z','#0a5a14',op=.4)+path('M512 277L716 395L512 511L308 395Z','#b6f04a',op=.45)
+    o+=path(hexa,'none','#063a0c',92,.75,'stroke-linejoin="round"')+path(inner,'none','#063a0c',50,.65,'stroke-linejoin="round"')
+    return o+path(inner,'none',f'#a6ee4a',27,1,'stroke-linejoin="round"')+path(hexa,'none',f'url(#{i}pr)',60,1,'stroke-linejoin="round"')+path('M150 290L512 81L700 189','none','#f8ffe0',9,.7,'stroke-linejoin="round" stroke-linecap="round"')+'</g>'
 def orb_shell(i):
     o=path('M174 268C182 206 232 150 302 145C330 144 350 160 358 186C338 176 318 170 300 171C252 178 214 214 200 274C192 268 184 267 174 268Z',f'url(#{i}cap)','#8fd02f',1,.82)
     o+=path('M174 268C200 214 246 176 300 158','none','#d8f46a',1.2,.45)
@@ -70,18 +76,23 @@ def pod(i,cx,cy,on,k):
     o+=path(f'M{cx-6} {cy+off[1]}L{cx-20} {cy-24}M{cx+6} {cy+off[1]}L{cx+22} {cy-18}M{cx} {cy+off[1]+10}L{cx-8} {cy+36}','none','#7fd63a',1,.35)
     arcs=['M-12 -37A31 39 0 0 1 24 -25L18 -20A24 31 0 0 0 -10 -30Z','M10 -38A31 39 0 0 1 30 6L24 6A24 31 0 0 0 8 -31Z','M-31 -4A31 39 0 0 1 -4 -39L-3 -32A24 31 0 0 0 -25 -4Z','M-14 35A31 39 0 0 0 4 39L4 28A20 28 0 0 1 -9 26Z']
     return o+f'<path transform="translate({cx} {cy})" d="{arcs[k]}" fill="#a9ec3e" opacity=".8"/>'+path(f'M{cx-24} {cy+20}A30 38 0 0 0 {cx+22} {cy+24}','none','#d3f46a',2.4,.65)
+def rpod(i,cx,cy,on,k):
+    """la vaina, redonda: en 4:3 medía 31 x 39"""
+    return f'<g transform="translate({cx*(1-38/31):.3f} 0) scale({38/31:.5f} 1)">{pod(i,cx,cy,on,k)}</g>'
 def squig(cx,cy,bx,by):
     d=f'M{cx+20} {cy-30}l6 6l-4 -14l14 2l-3 18l8 14l4 10L{bx+4} {by+8}'
     return path(d,'none','#6fb83a',1.7,.85)+path(f'M{bx-5} {by-2}l8 -6l5 8l-2 14l-10 -5Z','#07420d','#4f9a26',1.2)+path(f'M{bx+2} {by-6}H{bx+66}l5 -5','none','#3f9a2c',2.2,.65)
 def main():
-    i='mn'; PAGE[0]='main'; I=[(559,170,314,-.012,'JUEGOS',500,181),(588,267,316,.002,'MÚSICA',530,271),(588,364,316,.006,'VÍDEOS',530,362),(561,456,314,.012,'AJUSTES',500,447)]
+    i='mn'; PAGE[0]='main'; I=[(559,170,390,-.012,'JUEGOS',500,181),(588,267,392,.002,'MÚSICA',530,271),(588,364,392,.006,'VÍDEOS',530,362),(561,456,390,.012,'AJUSTES',500,447)]
     s=bg(i)+defs(i)
     s+=path('M494 140C500 128 512 128 512 142M512 222L530 232M534 308L540 322M520 398L506 410','none','#2fae30',9,.4)+path('M556 262L590 300L560 330','none','#2fae30',14,.14)
-    s+=orb_main(i)+M('main-emblemX')+emblem_x(i)+M('main-emblemPrism')+emblem_p(i)+M('main-shell')+orb_shell(i)
+    s+=orb_main(i)+M('main-emblemX')+emblem_x(i)+M('main-emblemPrism')+emblem_p(i)+M('main-links')+''.join(squig(cx,cy,x,y) for x,y,w,sl,l,cx,cy in I)+M('main-shell')+orb_shell(i)
     h=''
     for k,(x,y,w,sl,l,cx,cy) in enumerate(I):
-        s+=squig(cx,cy,x,y)+two(k,pod(i,cx,cy,False,k)+bar(i,x,y,w,sl,l,False),pod(i,cx,cy,True,k)+bar(i,x,y,w,sl,l,True))
-    s+=btnA(i,x=723,y=644,cab='M765 625C830 596 940 628 1010 780',tx=764,ty=657,rot=-12)
+        s+=two(k,rpod(i,cx,cy,False,k)+bar(i,x,y,w,sl,l,False),rpod(i,cx,cy,True,k)+bar(i,x,y,w,sl,l,True))
+    # todo el conjunto, un 15 % mayor y hacia la izquierda: ocupa el ancho de 16:9 (PanelMain.Draw usa la misma medida)
+    s=wrap('matrix(1.15 0 0 1.15 -80.3 -24.95)',s)
+    s+=btnA(i,x=880,y=650,cab='M922 631C987 602 1080 634 1140 780',tx=924,ty=663,rot=-12)
     for k,(x,y,w,sl,l,cx,cy) in enumerate(I):
         h+=hit(cx-34,y-12,x+w-cx+34,62,l.capitalize(),['Juegos','Musica','Videos','Ajustes'][k],k)
     return page('Main','Menú principal',s,h,selscript(4,0,vals="const p = (this.props.emblema ?? 'Equis original') === 'Prisma'; v.ex = p ? 0 : 1; v.ep = p ? 1 : 0;"),
@@ -151,11 +162,11 @@ def o_drop(i):
 def o_user(i):
     return el(290,280,54,60,f'url(#{i}grey)','#5d6a5d',2)+path('M184 452C184 380 230 352 290 352C350 352 396 380 396 452C360 474 220 474 184 452Z',f'url(#{i}grey)','#5d6a5d',2)+path('M250 262A42 48 0 0 1 292 232','none','#b6ee2a',6,.8)+path('M202 440C206 398 240 372 284 368','none','#b6ee2a',5,.7)
 def o_gear(i):
-    return ''.join(f'<path transform="translate(290 336) rotate({a})" d="M-20 -128H20L28 -88H-28Z" fill="url(#{i}grey)"/>' for a in range(0,360,45))+el(290,336,98,98,f'url(#{i}grey)','#5d6a5d',2)+el(290,336,44,44,'#23331f','#b6ee2a',5)+path('M206 316A88 88 0 0 1 280 250','none','#dfe8df',6,.6)
+    return true(290,''.join(f'<path transform="translate(290 336) rotate({a})" d="M-20 -128H20L28 -88H-28Z" fill="url(#{i}grey)"/>' for a in range(0,360,45)))+el(290,336,98,98,f'url(#{i}grey)','#5d6a5d',2)+el(290,336,44,44,'#23331f','#b6ee2a',5)+path('M206 316A88 88 0 0 1 280 250','none','#dfe8df',6,.6)
 SET=[('Reloj','24/12/2026 12:19',o_clock),('Idioma','Español',o_globe),('Audio','Estéreo',o_speaker),('Vídeo','Ventana completa',o_tv),('Controles','Mando · Xbox',o_pad),('Personalizar','Verde original',o_drop)]
 MORE=[('Perfil','',o_user),('Todos los ajustes','',o_gear)]
 def ajustes():
-    i='aj'; PAGE[0]='row'; s=bg(i,yaw=.12,pitch=-.05,cell=.06,ph=14)+defs(i)+orb_obj(i)
+    i='aj'; PAGE[0]='row'; stretch(1.1); s=bg(i,yaw=.12,pitch=-.05,cell=.06,ph=14)+defs(i)+orb_obj(i)
     for k,(l,v,o) in enumerate(SET+MORE): s+=M(f'settings-object{k}')+o(i)
     s+=M('settings-frame')+el(287,330,186,204,'#2fae30',op=.07)
     s+=frame(i,'AJUSTES'); h=''

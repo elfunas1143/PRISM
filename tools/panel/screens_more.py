@@ -9,7 +9,7 @@ def leaf_arm(tx,ty,rot,i,s=1,ic='',n=''):
 
 # ============ ELEGIR BIBLIOTECA (pantalla de memoria) ============
 def juegos():
-    i='jg'; PAGE[0]='games'; s=bg(i,ph=8,cy=300)+defs(i)
+    i='jg'; PAGE[0]='games'; stretch(1.13); s=bg(i,ph=8,cy=300)+defs(i)
     s+=path('M330 240C270 330 262 480 300 600C330 700 420 730 476 700','none','#4f9a26',2,.6)
     arms=[(352,196,32,'Recientes',1,1),(670,232,148,'Favoritos',1,1),(352,376,-22,'Colecciones',1,1),(662,366,202,'Aplicaciones',1,1)]
     icon=[path('M18 -14A14 14 0 1 1 17.900 -14M18 -8V0L24 4','none','#d3f46a',3),path('M18 12L4 -2C0 -10 12 -16 18 -7C24 -16 36 -10 32 -2Z','#d3f46a'),path('M2 -11H14L18 -6H34V12H2Z','none','#d3f46a',3),path('M4 -12H14V-2H4ZM22 -12H32V-2H22ZM4 4H14V14H4ZM22 4H32V14H22Z','#d3f46a')]
@@ -44,11 +44,11 @@ OUT['Juegos']=juegos
 # ============ BIBLIOTECA (pantalla de disco duro) ============
 # los grupos se dibujan en y=0: el programa los coloca según las plataformas y las filas que haya
 def biblio():
-    i='bb'; PAGE[0]='library'; s=M('library-defs')+defs(i)
+    i='bb'; PAGE[0]='library'; stretch(1.2,498); s=M('library-defs')+defs(i)
     s+=f'<defs><linearGradient id="{i}lp" x1="0" y1="0" x2="1" y2=".5"><stop offset="0" stop-color="#075c06" stop-opacity=".95"/><stop offset="1" stop-color="#109a10" stop-opacity=".92"/></linearGradient><linearGradient id="{i}lh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c7a0c"/><stop offset="1" stop-color="#075a08"/></linearGradient><linearGradient id="{i}hd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#075408" stop-opacity=".97"/><stop offset="1" stop-color="#0c7a0e" stop-opacity=".95"/></linearGradient></defs>'
     p=[(446,36),(478,0),(790,3),(827,34),(827,37),(450,37)]
     body=lambda h: poly([(470,0),(827,0),(827,h-9),(817,h),(476,h),(450,h-26),(450,4)],f'url(#{i}lp)','#3fb82a',1.2)
-    def plat(on): return el(403,0,63,63,'#7fd63a',op=.18)+el(403,0,58,58,'#0c1a10' if on else '#0c4a10','#c6e83a' if on else '#5fc83a',4)+path('M353 -8A52 52 0 0 1 451 -14Q403 -38 353 -8Z','#ffffff',op=.12)
+    def plat(on): return el(403,0,63,63,'#7fd63a',op=.18)+el(403,0,58,58,'#0c1a10' if on else '#0c4a10','#c6e83a' if on else '#5fc83a',4)+true(403,path('M353 -8A52 52 0 0 1 451 -14Q403 -38 353 -8Z','#ffffff',op=.12))
     g=M('library-headoff')+poly(p,f'url(#{i}lh)','#3fb82a',1.2)+M('library-headon')+poly(p,'#aab408','#d8e030',1.4)+M('library-body')+body(95)+M('library-platoff')+plat(False)+M('library-platon')+plat(True)+M('library-frame')
     g+=poly([(227,190),(240,180),(280,143),(686,150),(718,170),(782,172),(822,214),(822,229),(700,229),(690,222),(443,222),(424,245),(228,245)],f'url(#{i}hd)','#4fc02a',1.8)
     g+=path('M232 183H296L334 219H438','none','#7fd63a',1.8)+el(252,213,7,7,'#043a06','#6fc83a',1.4)+el(268,213,7,7,'#043a06','#6fc83a',1.4)+path('M443 222L424 245','none','#b6ee4a',2.4)
@@ -73,13 +73,13 @@ def small_row(i,W,x0,x1,y,h,label,on,size=25,val=None):
     if val: o+=W.T(x1-16,y+h-12,val,size-4,c if on else '#6fa82c','r',sx=.88)
     return o
 def opciones():
-    i='op'; PAGE[0]='options'; s=bg(i,ph=26,cell=.06,pitch=.05,cy=300)+defs(i)
+    i='op'; PAGE[0]='options'; stretch(1.35,480); s=bg(i,ph=26,cell=.06,pitch=.05,cy=300)+defs(i)
     # tubo superior y brazo izquierdo
     s+=path('M512 -10H576L566 96H504Z',f'url(#{i}tubeH)','#2fae30',1.2)+path('M430 -10V52M486 48C470 50 470 80 480 92','none','#6fb83a',2.4,.8)
     s+=f'<g opacity=".8">'+path('M66 182C66 160 90 154 140 152L226 154C246 156 250 174 250 190L246 330C244 352 226 362 200 360L152 358C120 350 112 330 108 296L82 284Z',f'url(#{i}tube)','#2fae30',1.4)+path('M182 186H300C326 186 334 200 336 220L338 300C338 340 320 360 306 380L284 420L250 390L214 280Z',f'url(#{i}tube)','#2fae30',1.4)+path('M250 180L420 196V290L246 292Z',f'url(#{i}tube)','#1f8a28',1)+path('M80 284L420 296M150 160L146 350M190 176L370 318','none','#4fbe36',1.6,.6)+'</g>'
     # orbe con el disco
     s+=el(521,216,103,139,f'url(#{i}glass)','#a6e63a',2)+path('M424 180C440 110 480 80 524 80C500 130 470 170 450 260C434 240 424 214 424 180Z','#8fe03a',op=.42)+path('M524 80C590 90 620 150 622 210C590 180 560 160 520 150C500 154 480 170 466 200C470 150 490 110 524 80Z','#6fc82a',op=.38)+path('M446 280C470 330 500 350 540 354L600 316C560 330 500 320 446 280Z','#8fe03a',op=.45)
-    s+=M('options-disc')+f'<g transform="translate(520 270) skewY(8) scale(1 .94)"><clipPath id="{i}dk"><circle r="59"/></clipPath><g clip-path="url(#{i}dk)"><g transform="translate(-59 -59) scale(1.18)">{art("faro")}</g><circle r="59" fill="#c9d2dc" opacity=".25"/></g><circle r="59" fill="none" stroke="#dfe6ea" stroke-width="2.500"/><circle r="18" fill="#c3ccd3"/><circle r="18" fill="none" stroke="#7d8890" stroke-width="1.500"/><circle r="6" fill="#0a1a0c"/><path d="M-50 -30A59 59 0 0 1 -20 -55L-7 -17L-16 -9ZM50 30A59 59 0 0 1 20 55L7 17L16 9Z" fill="#fff" opacity=".28"/></g>'
+    s+=M('options-disc')+true(520,f'<g transform="translate(520 270) skewY(8) scale(1 .94)"><clipPath id="{i}dk"><circle r="59"/></clipPath><g clip-path="url(#{i}dk)"><g transform="translate(-59 -59) scale(1.18)">{art("faro")}</g><circle r="59" fill="#c9d2dc" opacity=".25"/></g><circle r="59" fill="none" stroke="#dfe6ea" stroke-width="2.500"/><circle r="18" fill="#c3ccd3"/><circle r="18" fill="none" stroke="#7d8890" stroke-width="1.500"/><circle r="6" fill="#0a1a0c"/><path d="M-50 -30A59 59 0 0 1 -20 -55L-7 -17L-16 -9ZM50 30A59 59 0 0 1 20 55L7 17L16 9Z" fill="#fff" opacity=".28"/></g>')
     s+=M('options-viewer')
     s+=poly([(634,350),(662,314),(832,322),(842,334),(832,512),(820,519),(660,522),(660,536),(642,546),(632,538)],f'url(#{i}plateR)','#4f9a1c',1.6)
     s+=stripe([(646,404),(646,352),(668,324)],4,i)+stripe([(650,440),(650,512),(636,536)],4,i)
@@ -101,45 +101,27 @@ def opciones():
     return page('Opciones','Opciones del juego',s,h,selscript(5,0))
 OUT['Opciones']=opciones
 
-# ============ BUSCADOR (teclado) ============
+# ============ BUSCADOR GENERAL Y SU TECLADO ============
+# La placa del teclado del original, más alta: dentro van los controles del buscador de todas las interfaces (PanelPlate)
 def buscar():
-    i='bu'; PAGE[0]='search'; s=bg(i,ph=5,bright=.55,base=('#000400','#000a01','#011203'))+defs(i); g=''
-    g+=f'<g opacity=".42">'+title(212,206,'BIBLIOTECA',17,'#5f9a22',slope=.03,sx=1.25)+poly([(219,215),(398,224),(398,254),(230,247),(219,236)],'#6a7204')+T(236,240,'Todos los juegos',19,'#1c3a06',slope=.03)+'</g>'
-    g+=path('M556 214C600 205 640 188 720 187C790 188 830 210 850 250','none','#2f6a14',10,.35)
-    g+=poly([(122,288),(150,272),(236,272),(256,290),(310,254),(690,254),(702,244),(780,214),(880,228),(904,258),(904,330),(890,346),(890,352),(880,360),(880,480),(866,504),(790,504),(776,492),(250,494),(240,500),(150,500),(124,470)],f'url(#{i}plate)','#2f7a1c',1.6,.93)
-    g+=poly([(270,292),(312,256),(692,256),(704,246),(786,246),(788,296),(280,300)],'#000500','#4f8a1c',1.4)+poly([(150,308),(806,308),(824,292),(872,292),(880,300),(880,360),(880,460),(866,478),(270,478),(262,484),(160,484),(150,470)],'#000a01','#4f8a1c',1.4,.9)
-    g+=''.join(el(a,b,6,6,'#021a04','#6fae2a',1.4) for a,b in[(736,209),(758,209),(841,255),(858,266),(129,329),(129,347),(829,489),(851,489)])
-    g+=cable('M740 206C760 176 836 176 840 210C850 230 846 240 842 252M852 492C840 530 790 540 760 510C746 494 744 484 740 480M826 492C806 556 740 560 700 500',2.4,.7)
-    g+=title(540,245,'BUSCAR JUEGO',14,'#a6d83a',anchor='m',sx=1.3)+T(314,281,'far',24,'#c6d8b0')+T(776,280,'1 juego',18,'#8fc83a','r')
-    key=[]; 
-    for r,l in enumerate(['LISTO','MAYÚSCULAS','BLOQ MAYÚS','ACENTOS','SÍMBOLOS']):
-        y=317+r*32; p=[(170,y),(389,y),(389,y+26),(156,y+26),(156,y+12)]
-        key.append((p,l,272,y+20,18,(156,y,234,26)))
-    cols=[400,447,494,541,589,636,687,734,781,828]
-    R=['abcdefg123','hijklmn456','ñopqrst789','uvwxyz']
-    for r,t in enumerate(R):
-        for c,ch in enumerate(t):
-            y=317+r*32; x=cols[c]; p=[(x+10,y),(x+40,y),(x+40,y+26),(x,y+26),(x,y+10)]; key.append((p,ch,x+20,y+20,20,(x,y,40,26)))
-    key+= [([(700,413),(868,413),(868,438),(687,438),(687,425)],'BORRAR',778,431,18,(687,413,182,26)),([(398,445),(678,445),(678,470),(398,470)],'ESPACIO',538,463,18,(398,445,280,26)),([(700,445),(774,445),(774,470),(687,470),(687,457)],'‹',730,464,22,(687,445,88,26)),([(792,445),(868,445),(868,470),(780,470),(780,457)],'›',824,464,22,(780,445,88,26))]
-    order=[n for n,k in enumerate(key)]; q=lambda x,y:(x*1.7-358.4,y*1.7-269.5); h=''
-    start=[n for n,k in enumerate(key) if k[1]=='o'][0]
-    for n,(p,l,x,y,sz,b) in enumerate(key):
-        left=n<5
-        g+=two(n,poly(p,f'url(#{i}bar)' if left else '#010c02','#3f7a1c',1.2)+T(x,y,l,sz,'#a6cf6a','m'),poly(p,f'url(#{i}yel2)','#e0e63a',1.4)+T(x,y,l,sz,'#1c3a06','m'))
-        a,c=q(b[0],b[1]); h+=hit(a,c,b[2]*1.7,b[3]*1.7,'Tecla '+l,'Biblioteca' if n==0 else None,n)
+    i='bu'; PAGE[0]='search'; s=defs(i); g=''
+    Y=lambda y: y-45 if y<=310 else y+12 if y>=455 else -45+y+(y-310)*57/145
+    pl=lambda pts,*a,**k: poly([(x,Y(y)) for x,y in pts],*a,**k)
+    g+=path('M556 169C600 160 640 143 720 142C790 143 830 165 850 205','none','#2f6a14',10,.35)
+    g+=pl([(122,288),(150,272),(236,272),(256,290),(310,254),(690,254),(702,244),(780,214),(880,228),(904,258),(904,330),(890,346),(890,352),(880,360),(880,480),(866,504),(790,504),(776,492),(250,494),(240,500),(150,500),(124,470)],f'url(#{i}plate)','#2f7a1c',1.6,.96)
+    g+=pl([(270,292),(312,256),(692,256),(704,246),(786,246),(788,296),(280,300)],'#000500','#4f8a1c',1.4)+pl([(150,308),(806,308),(824,292),(872,292),(880,300),(880,360),(880,460),(866,478),(270,478),(262,484),(160,484),(150,470)],'#000a01','#4f8a1c',1.4,.94)
+    g+=''.join(el(a,Y(b),6,6,'#021a04','#6fae2a',1.4) for a,b in[(736,209),(758,209),(841,255),(858,266),(136,340),(136,358),(829,491),(851,491)])
+    g+=cable('M740 161C760 131 836 131 840 165C850 185 846 195 842 207M852 504C840 542 790 552 760 522C746 506 744 496 740 492M826 504C806 568 740 572 700 512',2.4,.7)
     g+=cable('M252 564C210 540 150 550 100 640M768 562C810 536 880 550 930 640',2.6,.7)
     for ch,x,y in(('B',276,567),('A',743,566)): g+=f'<g transform="translate({x} {y}) scale(.72) translate({-x} {-y})">'+button(i,ch,x,y,10 if ch=='B' else -10,33,30)+'</g>'
-    g+=T(240,590,'ATRÁS',18,'#5f8a22','r',slope=-.05)+T(780,585,'SELECCIONAR',18,'#5f8a22',slope=.05)
-    s+=wrap('translate(-358.400 -269.500) scale(1.700)',g)
-    a,c=q(190,540); h+=hit(a,c,190,95,'Atrás','Biblioteca')
-    return page('Buscar','Buscar juego',s,h,selscript(len(key),start))
+    return s+wrap('translate(-358.400 -269.500) scale(1.700)',g)
 OUT['Buscar']=buscar
 
 # ============ MÚSICA (colección) ============
 WM=Warp(330,-.00022,330)
 def musica():
     # coordenadas de la captura de 640x480 (192..832,144..624) ampliadas x1.6
-    i='mu'; PAGE[0]='music'; s=bg(i,ph=16,cell=.05,bright=.7,base=('#000a01','#011303','#011c04'),cx=420)+defs(i); g=''
+    i='mu'; PAGE[0]='music'; stretch(1.12); s=bg(i,ph=16,cell=.05,bright=.7,base=('#000a01','#011303','#011c04'),cx=420)+defs(i); g=''
     g+=path('M716 128L842 128V188L806 230C770 226 736 220 706 176Z',f'url(#{i}tube)','#3fae30',1.4)+path('M682 178L734 228L742 246L700 262L640 252L628 236Z',f'url(#{i}tube)','#8fe63a',1.8)+path('M694 190L640 250M730 230L664 256','none','#a6ee4a',2,.6)+path('M676 262L704 298L700 336L640 356','none','#6fd63a',2,.7)
     g+=path('M500 462C450 500 416 560 400 640H612L620 548L570 550Z',f'url(#{i}tubeH)','#3fae30',1.4)+path('M480 484L442 520L426 590L440 640M556 540L548 600L520 582L442 520','none','#6fd63a',1.8,.6)
     g+=el(592,340,98,108,f'url(#{i}glass)','#b6ee4a',2)+path('M500 290C520 250 560 232 604 234C650 240 684 280 690 330C676 300 640 270 590 266C550 266 520 280 500 290Z','#a6ec3a',op=.55)+path('M640 440C680 410 694 370 690 330C670 370 660 400 610 436Z','#8fe03a',op=.5)+path('M552 262L564 254H604L600 290H588V270H574L570 288H552Z','#a6ec3a',op=.65)
@@ -180,17 +162,17 @@ OUT['Musica']=musica
 # ============ REPRODUCTOR DE MÚSICA ============
 WP=Warp(330,.00021,380)
 def reproductor():
-    i='rp'; PAGE[0]='player'; s=bg(i,yaw=-.2,ph=12,cell=.055,cx=430)+defs(i)
+    i='rp'; PAGE[0]='player'; stretch(1.2,540); s=bg(i,yaw=-.2,ph=12,cell=.055,cx=430)+defs(i)
     s+=f'<defs><radialGradient id="{i}pk" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff1fa0"/><stop offset=".45" stop-color="#e01a8c" stop-opacity=".95"/><stop offset=".75" stop-color="#a02a5a" stop-opacity=".5"/><stop offset="1" stop-color="#5a7a10" stop-opacity="0"/></radialGradient></defs>'
     # maquinaria de cristal
     s+=path('M160 10C200 0 250 20 300 30L352 110L330 160L240 160C220 110 200 60 150 50Z',f'url(#{i}tube)','#2fae30',1.4)+path('M200 22C226 60 236 110 236 158M262 26C270 70 280 120 310 156M160 50C220 44 280 50 330 90','none','#5fd03a',1.8,.5)
     s+=path('M-160 250C-60 280 40 288 130 278V390C40 396 -60 396 -160 420Z',f'url(#{i}tube)','#2fae30',1.4)+path('M88 292C82 320 84 350 90 382M50 288C30 330 34 366 56 392','none','#8fe63a',2.2,.7)
     s+=path('M220 470L330 470C320 510 290 530 230 536C200 540 180 546 164 540C190 520 214 500 220 470Z',f'url(#{i}tube)','#1f8a28',1.2,.8)
     s+=cable('M170 40C120 36 70 20 40 70C10 130 60 150 70 180C80 216 104 240 116 196C126 160 160 146 208 160M-160 210C-40 230 40 300 46 340C50 380 20 410 -160 440',4.4,.95)
-    s+=el(252,287,134,130,'#8fe03a',op=.14)+el(252,287,127,127,'#2f7a10')+el(252,287,127,127,f'url(#{i}glass)','#c6ee3a',2.2)
-    s+=path('M130 250C170 176 240 150 310 178C350 200 372 240 378 270C330 210 230 200 130 250Z','#b6e83a',op=.42)+path('M128 310C160 380 210 410 262 412C330 408 366 360 376 320C330 372 230 372 128 310Z','#9fd62a',op=.42)
-    s+=el(268,300,98,92,f'url(#{i}pk)',op=.95)+path('M340 226C300 236 280 260 270 290C290 260 320 250 372 256Z','#3a0a2a',op=.45)
-    s+=path('M236 256C240 300 246 340 262 370C276 384 284 360 282 330C280 290 270 262 250 268C236 280 250 252 274 254C292 262 296 290 290 304','none','#1a0a14',2.2,.9)+path('M190 320C210 280 214 260 206 226M212 390C216 340 232 310 262 300','none','#5a0a3a',1.6,.5)
+    # la esfera crece en alto lo que la pantalla en ancho; dentro, PanelPlayer dibuja las líneas que se mueven con la música
+    ball=lambda g: f'<g transform="matrix(1 0 0 1.2 0 {287*(1-1.2):.3f})">{g}</g>'
+    s+=ball(el(252,287,134,130,'#8fe03a',op=.14)+el(252,287,127,127,'#2f7a10',raw=True)+el(252,287,127,126.9,'#0a3a0a',op=.5))+M('player-glow')+ball(el(252,287,112,111.9,f'url(#{i}pk)',op=.95))+M('player-glass')
+    s+=ball(el(252,287,127,126.9,f'url(#{i}glass)','#c6ee3a',2.2)+path('M130 250C170 176 240 150 310 178C350 200 372 240 378 270C330 210 230 200 130 250Z','#b6e83a',op=.42)+path('M128 310C160 380 210 410 262 412C330 408 366 360 376 320C330 372 230 372 128 310Z','#9fd62a',op=.3))+M('player-frame')
     # marco
     s+=poly([(356,120),(402,64),(416,56),(600,50),(840,64),(936,92),(938,134),(895,138),(868,110),(398,136),(384,150)],f'url(#{i}plate)','#2f7a1c',1.2,.95)
     s+=poly([(384,152),(398,138),(866,114),(886,140),(890,494),(868,508),(372,487),(372,396),(384,384)],'#011a03',op=.96)
@@ -211,12 +193,12 @@ def reproductor():
     s+=poly([(122,408),(136,402),(348,398),(344,500),(332,516),(326,487),(136,484),(120,468)],f'url(#{i}plate)','#5c9a1c',2)+poly([(138,412),(324,410),(322,478),(138,474)],'#000400','#2f6a1c',1.4)
     s+=title(306,449,'01:24',25,'#a6d83a',anchor='r',sx=.62,sw=.8)+poly([(140,458),(310,462),(310,474),(140,470)],'#010a02','#7fae3a',1.4)
     # botones de transporte
-    B=[(359,48),(411,50),(466,51),(521,52),(580,134),(720,142)]; lab=['Anterior','Pausa','Parar','Siguiente','Repetir','Aleatorio']
-    ic=[lambda x,y,c:path(f'M{x+10} {y+12}V{y+33}M{x+13} {y+22}L{x+25} {y+12}V{y+33}ZM{x+25} {y+22}L{x+37} {y+12}V{y+33}Z',c,c,2.4),lambda x,y,c:'',lambda x,y,c:path(f'M{x+15} {y+12}H{x+36}V{y+34}H{x+15}Z',c),lambda x,y,c:path(f'M{x+40} {y+12}V{y+34}M{x+12} {y+12}L{x+24} {y+23}L{x+12} {y+34}ZM{x+24} {y+12}L{x+37} {y+23}L{x+24} {y+34}Z',c,c,2.4),lambda x,y,c:T(x+67,y+31,'REPETIR',22,c,'m',slope=.02,sx=.9),lambda x,y,c:T(x+71,y+31,'ALEATORIO',22,c,'m',slope=.02,sx=.9)]
+    B=[(359,48),(411,50),(466,51),(521,52),(580,92),(678,98),(782,108)]; lab=['Anterior','Pausa','Parar','Siguiente','Repetir','Aleatorio','Visualizador']
+    ic=[lambda x,y,c:path(f'M{x+10} {y+12}V{y+33}M{x+13} {y+22}L{x+25} {y+12}V{y+33}ZM{x+25} {y+22}L{x+37} {y+12}V{y+33}Z',c,c,2.4),lambda x,y,c:'',lambda x,y,c:path(f'M{x+15} {y+12}H{x+36}V{y+34}H{x+15}Z',c),lambda x,y,c:path(f'M{x+40} {y+12}V{y+34}M{x+12} {y+12}L{x+24} {y+23}L{x+12} {y+34}ZM{x+24} {y+12}L{x+37} {y+23}L{x+24} {y+34}Z',c,c,2.4),lambda x,y,c:T(x+67,y+31,'REPETIR',22,c,'m',slope=.02,sx=.9),lambda x,y,c:'',lambda x,y,c:'']
     for k,(x,w) in enumerate(B):
         y=518+(x-359)*.027
         bx=lambda on:path(f'M{x+6} {f(y)}L{x+w-6} {f(y+w*.025)}Q{x+w} {f(y+w*.025)} {x+w} {f(y+7)}V{f(y+38+w*.04)}Q{x+w} {f(y+45+w*.03)} {x+w-6} {f(y+45+w*.025)}L{x+6} {f(y+44)}Q{x} {f(y+44)} {x} {f(y+38)}V{f(y+6)}Q{x} {f(y)} {x+6} {f(y)}Z',f'url(#{i}yel2)' if on else '#02300a','#d8e030' if on else '#3f9a26',2)
-        s+=two(k,bx(0)+ic[k](x,round(y),'#8fe03a'),bx(1)+ic[k](x,round(y),'#1c3a06')); h+=hit(x,y,w,48,lab[k],None,k)
+        s+=two(k,bx(0)+true(x+w/2,ic[k](x,round(y),'#8fe03a')),bx(1)+true(x+w/2,ic[k](x,round(y),'#1c3a06'))); h+=hit(x,y,w,48,lab[k],None,k)
     s+=btnB(i,x=235,y=648,cab='M196 634C90 604 -40 640 -170 780',tx=190,ty=688)+btnA(i,x=760,y=650,cab='M800 634C880 606 980 650 1080 780',tx=806,ty=690)
     h+=hit(130,612,145,95,'Atrás','Musica')
     return page('Reproductor','Reproductor de música',s,h,selscript(6,1))
@@ -224,7 +206,7 @@ OUT['Reproductor']=reproductor
 
 # ============ VÍDEOS ============
 def videos():
-    i='vd'; PAGE[0]='videos'; s=bg(i,yaw=.12,pitch=-.05,cell=.06,ph=14)+defs(i)+orb_obj(i)+o_tv(i)
+    i='vd'; PAGE[0]='videos'; stretch(1.1); s=bg(i,yaw=.12,pitch=-.05,cell=.06,ph=14)+defs(i)+orb_obj(i)+o_tv(i)
     V=[('Faro del Norte','1:12','faro'),('Astro Granja','2:05','astro'),('Ritmo Kaiju','1:34','kaiju'),('Ciudad Neón','0:58','neon'),('Isla Cometa','1:48','cometa'),('Rally Polar','2:40','rally')]
     s+=f'<clipPath id="{i}tv"><path d="M212 272C250 262 290 258 320 260C324 310 324 366 320 412C286 414 246 410 212 404C206 360 206 314 212 272Z"/></clipPath>'
     for k,v in enumerate(V): s+=f'<g style="opacity: {{{{s{k}}}}}"><g clip-path="url(#{i}tv)"><g transform="matrix(1.320 -.08 0 1.620 200 258)">{art(v[2])}</g></g></g>'
@@ -266,14 +248,16 @@ OUT['Trailer']=trailer
 # ============ PERSONALIZAR (pantalla de red) ============
 WN=Warp(303,-.000265,170)
 def personalizar():
-    i='pe'; PAGE[0]='look'; s=bg(i,yaw=-.1,ph=22,cell=.058,cx=470)+defs(i)
+    i='pe'; PAGE[0]='look'; stretch(1.12,520); s=bg(i,yaw=-.1,ph=22,cell=.058,cx=470)+defs(i)
     s+=path('M-160 150C-60 160 10 160 34 166C40 150 60 146 90 150L130 190V310L60 312C40 310 36 300 34 292C0 300 -60 306 -160 320Z',f'url(#{i}tube)','#3fae30',1.4)+path('M36 166C30 200 30 260 36 292M48 156C42 200 44 270 52 308M78 150V312','none','#8fe63a',2,.6)
     # orbe
+    orb=len(s)
     s+=el(790,240,166,150,f'url(#{i}glass2)','#2fae30',1.2,.9)+path('M690 140C690 100 716 74 760 70L826 78L842 124L800 158L700 176Z',f'url(#{i}leaf)','#4fd03a',1.4,.7)+path('M640 200L560 170M620 230C590 280 600 340 640 370L600 366L590 230Z',f'url(#{i}leaf)','#4fbe36',1.2,.6)+path('M700 372C760 392 850 380 900 330C880 372 820 396 760 396Z','#4fbe36',op=.4)
     C=[('#2fae1c','#0a5a12','Verde original'),('#d8581c','#8a3a08','Ámbar'),('#1c8ad8','#083a6a','Azul cristal'),('#b81c8a','#5a0a4a','Magenta')]
     s+=f'<defs><radialGradient id="{i}or" cx=".42" cy=".56" r=".6"><stop offset="0" stop-color="#d8701c"/><stop offset=".45" stop-color="#b8620c" stop-opacity=".9"/><stop offset=".8" stop-color="#8a7a10" stop-opacity=".75"/><stop offset="1" stop-color="#7a9a1c" stop-opacity=".7"/></radialGradient></defs>'
     s+=el(773,258,111,101,f'url(#{i}or)','#b6b83a',2,.95)+el(758,270,52,48,'#d8641c',op=.7)+path('M668 230C720 270 820 300 880 240M700 180C740 260 790 320 850 330M690 320C740 280 820 220 860 190M770 158C750 220 760 300 780 358M664 268L960 252','none','#a6b83a',1.4,.5)
     s+=path('M738 204L748 209M790 262L805 239M838 208L850 217M810 311L825 298','none','#4fe0d8',3,.95,'stroke-linecap="round"')
+    s=s[:orb]+f'<g transform="matrix({165/(166*1.12):.5f} 0 0 1.1 {790*(1-165/(166*1.12)):.3f} {240*(1-1.1):.3f})">'+s[orb:]+'</g>'
     # marco (panel grande a la izquierda)
     s+=poly([(106,132),(178,58),(418,78),(440,106),(588,120),(628,162),(644,200),(600,204),(576,186),(176,162),(160,174)],f'url(#{i}plate)','#2f7a1c',1.4,.96)
     s+=poly([(104,134),(160,176),(160,526),(172,540),(150,560),(126,540),(126,336),(92,302),(92,150)],f'url(#{i}plateR)','#3f8a1c',1.4)

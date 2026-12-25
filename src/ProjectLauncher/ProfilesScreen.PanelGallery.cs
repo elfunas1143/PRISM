@@ -38,6 +38,8 @@ public partial class ProfilesScreen
                 while (!_panel.Settled && Time.GetTicksMsec() < limit)
                     await wait(0.1);
             }
+            if (delay < 0)
+                return;
             await shot(name, delay);
             float Peak(string bus) => AudioServer.GetBusPeakVolumeLeftDb(AudioServer.GetBusIndex(bus), 0);
             GD.Print($"Panel sound in {name}: ambience {(_panel.Sounds!.Sounding ? "on" : "off")}, {Peak(AmbientMusic.Bus):0} dB; focus {GetWindow().HasFocus()}.");
@@ -50,12 +52,63 @@ public partial class ProfilesScreen
             await Screen("biblioteca", PanelLibraryAt(chosen), delay: 1.2);
             var game = _library.ListAll(profile.Id).Single(item => item.Id == chosen);
             await Screen("opciones", new([deck => new PanelMain(deck), deck => new PanelOptions(deck, game)]), delay: 1.2);
-            await Screen("buscar", new([deck => new PanelMain(deck), deck => new PanelSearch(deck, "ps2-1")]));
+            ShowPanel(profile);
+            await wait(2);
+            ShowGlobalSearch(profile, _panel!.Canvas, LauncherInterface.Panel, "ps2-1");
+            await shot("buscar", 1.5);
             return;
         }
         if (set == "panelmenus")
         {
             await Menus();
+            return;
+        }
+        if (set == "panelsearch")
+        {
+            ShowPanel(profile);
+            await wait(3);
+            ShowGlobalSearch(profile, _panel!.Canvas, LauncherInterface.Panel);
+            await shot("buscador", 1.5);
+            CloseAllWindows();
+            await wait(1);
+            ShowGlobalSearch(profile, _panel.Canvas, LauncherInterface.Panel, "hades");
+            await wait(1);
+            var search = AllPopups().First(popup => popup.Name == SearchWindowName && popup.Visible);
+            FindChildrenIn<Button>(search).First(button => button.Name.ToString().StartsWith("SearchGame", StringComparison.Ordinal)).GrabFocus();
+            await shot("resultados", 1);
+            var field = FindChildrenIn<LineEdit>(search).First();
+            field.GrabFocus();
+            TextEntry.Host?.Invoke(field, field);
+            await shot("teclado", 1);
+            CloseAllWindows();
+            _database.Panel.SavePreferences(profile.Id, _database.Panel.GetPreferences(profile.Id) with { Emblem = PanelEmblem.Prism });
+            await Screen("prisma", null);
+            var disc = _database.Music.Albums().First(item => item.TrackCount > 3);
+            _music.Play([.. _database.Music.Tracks(disc.Id).Select(track => track.Id)], 1);
+            await wait(1.5);
+            await Screen("visualizador", new([deck => new PanelMain(deck), deck => new PanelPlayer(deck), deck => new PanelVisualizer(deck)]), delay: 1);
+            _music.Stop();
+            return;
+        }
+        if (set == "paneltravel")
+        {
+            foreach (var (name, at) in new[] { ("viaje-1", 0.25), ("viaje-2", 0.5), ("viaje-3", 0.75) })
+            {
+                await Screen(name + "-antes", null, delay: -1);
+                _panel!.Trip.Hold = at;
+                _panel.Accept();
+                await wait(3);
+                await shot(name, 0.5);
+                _panel.Trip.Hold = null;
+            }
+            await Screen("giro-antes", new([deck => new PanelMain(deck), deck => new PanelMusic(deck, PanelMusicList.Soundtracks)]), delay: -1);
+            _panel!.Trip.Hold = 0.45;
+            _panel.Accept();
+            await wait(3);
+            await shot("giro", 0.5);
+            _panel.Trip.Hold = null;
+            _music.Stop();
+            await Screen("piezas", null, deck => deck.Page.Move(0, 1), 1.2);
             return;
         }
         await Screen("musica", new([deck => new PanelMain(deck), deck => new PanelMusic(deck, PanelMusicList.Soundtracks)]));

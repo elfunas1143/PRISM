@@ -72,16 +72,16 @@ Licencias consultadas en la API de Commons el 2026-12-09.
 - Solo para uso personal. Los audios quedan fuera de Git en build/personal-xmb. Package.ps1 los copia junto al ejecutable cuando existe esa carpeta. El launcher no los descarga. Mantiene las importaciones anteriores de sounds/xmb y usa tonos propios si faltan los recursos.
 - Antes de distribuir, excluir personal-xmb de la compilación y revisar permisos. No se ha acreditado licencia de redistribución.
 
-## 2 bis. Sonidos originales de la primera Xbox (Panel)
+## 2 bis. Sonidos originales de la primera Xbox (Panel X)
 
 - **Autorización:** el usuario los quiere incluidos en su instalación personal, como los de PS3 (2026-12-24).
 - Procedencia: 60 archivos de `Data/Audio` de [MrMilenko/Theseus](https://github.com/MrMilenko/Theseus/tree/9f2a46aed3983837cdc6dc8264bc18dfc77001ef/Data/Audio) (commit 9f2a46a), descargados con permiso del usuario el 2026-12-24 y convertidos con ffmpeg de ADPCM de Xbox a WAV PCM (los cortos) y OGG (los largos), sin otro cambio. No se ha contrastado con una consola.
 - Son efectos y ambientes de Microsoft. Quedan fuera de Git, en `build/personal-panel`, con el nombre original de cada archivo; `Package.ps1` copia la carpeta junto al ejecutable cuando existe. El launcher no los descarga y usa sonidos propios si faltan.
-- Antes de distribuir, excluir `personal-panel` y reevaluar el emblema de la equis: se parece a una marca de Microsoft. Prisma es la alternativa propia. Los dibujos del Panel son propios, hechos a semejanza del original.
+- Antes de distribuir, excluir `personal-panel` y reevaluar el emblema de la equis: se parece a una marca de Microsoft. Prisma es la alternativa propia. Los dibujos del Panel X son propios, hechos a semejanza del original.
 
 ## 3. Tipografía
 
-Share, la letra del Panel, también es SIL OFL 1.1 y se incluye (`licenses/OFL-1.1-Share.txt`).
+Share, la letra del Panel X, también es SIL OFL 1.1 y se incluye (`licenses/OFL-1.1-Share.txt`).
 
 M PLUS 1p (SIL Open Font License 1.1) sí se incluye en el programa. Licencia en `licenses/OFL-1.1-MPLUS1p.txt`; registrada en `THIRD_PARTY_NOTICES.md` y `docs/DEPENDENCIES.md`. La OFL permite incluirla y redistribuirla con el programa; no permite venderla por separado.
 

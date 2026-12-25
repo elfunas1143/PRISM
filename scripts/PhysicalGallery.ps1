@@ -21,9 +21,11 @@
     # wall: pósteres llevados a los límites de la pared, vistos desde el televisor, el librero, los vinilos y la tornamesa con el zoom más lejano (cinco capturas).
     # clocks: los relojes del Librero encima del librero y en la pared, su editor y una lámina grande que se queda dentro de la base (cinco capturas).
     # widgets: «Último juego» y «Tiempo jugado» del Librero: el expositor con las tres últimas cajas, los contadores, el periódico en la pared, las placas de latón y el editor (cinco capturas).
-    # panel: el Panel, la interfaz al estilo de la primera Xbox: menú, Juegos, biblioteca, opciones y buscador (cinco capturas).
+    # panel: el Panel X, la interfaz al estilo de la primera Xbox: menú, Juegos, biblioteca, opciones y buscador (cinco capturas).
     # panelmedia: la música, el reproductor, los vídeos, el tráiler y Personalizar en azul (cinco capturas).
-    # panelmenus: Ajustes del Panel, y el menú lateral y las opciones del juego con su aspecto (tres capturas).
+    # panelmenus: Ajustes del Panel X, y el menú lateral y las opciones del juego con su aspecto (tres capturas).
+    # panelsearch: el buscador general y su teclado sobre el Panel X, el emblema de PRISM y el visualizador (cinco capturas).
+    # paneltravel: tres momentos del viaje entre esferas y el giro del álbum al reproductor (cuatro capturas).
     # Todos con el arte de prueba de Hades.
     [string]$Set = ''
 )

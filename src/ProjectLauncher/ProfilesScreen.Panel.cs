@@ -52,7 +52,7 @@ public partial class ProfilesScreen
     /// <summary>Which games the library of the panel lists: the four arms of the screen before it.</summary>
     private enum PanelShelf { All, Recent, Favourites, Collections, Apps }
 
-    private sealed class PanelDeck
+    private sealed partial class PanelDeck
     {
         private readonly List<PanelPage> _pages = [];
         private readonly Dictionary<string, Texture2D?> _pictures = [];
@@ -63,6 +63,8 @@ public partial class ProfilesScreen
         private double _fade, _statusFor;
         private string _statusShown = "", _hinted = "";
         private double _idle;
+        private readonly PanelTrip _trip;
+        public PanelTrip Trip => _trip;
 
         public ProfilesScreen Screen { get; }
         public LauncherProfile? Profile { get; }
@@ -78,7 +80,7 @@ public partial class ProfilesScreen
         public long ProfileId => Profile?.Id ?? 0;
         public LauncherDatabase Data => Screen._database;
         /// <summary>The page in front is whole on the screen.</summary>
-        public bool Settled => _fade >= 1 && Canvas.Complete;
+        public bool Settled => _fade >= 1 && !_trip.On && Canvas.Complete;
         public string PageName => Page.GetType().Name;
 
 
@@ -91,10 +93,11 @@ public partial class ProfilesScreen
             Mesh.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             Canvas = new PanelCanvas
             {
-                Name = "PanelNavigation", AccessibilityName = T("Panel", "Dashboard"), Contrast = display.HighContrast, TextSize = Math.Min(1.3f, display.TextPercent / 100f)
+                Name = "PanelNavigation", AccessibilityName = T("Panel X", "Dashboard X"), Contrast = display.HighContrast, TextSize = Math.Min(1.3f, display.TextPercent / 100f)
             };
             root.AddChild(Canvas);
             Canvas.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            _trip = new PanelTrip(this, root);
             _dark = new ColorRect { Name = "PanelLaunchFade", Color = Colors.Transparent, MouseFilter = MouseFilterEnum.Ignore };
             root.AddChild(_dark);
             _dark.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -137,11 +140,10 @@ public partial class ProfilesScreen
                     SelectionRect = () => Page.Selection is { } place ? (Canvas.OnScreen(place.Area), place.Radius * Canvas.Pixels) : null,
                     Options = opener =>
                     {
-                        // The tutorial shows the options every interface has; the panel's library keeps the key for its search.
-                        if (Page.Game is { } game && (Screen._tutorial is not null || !Page.Extra()))
+                        // The tutorial shows the options every interface has.
+                        // Where a screen has no use for it, it does nothing: the side menu and the search have their own buttons.
+                        if (!Page.Extra() && Page.Game is { } game)
                             Screen.ShowGameOptions(context, game, opener ?? Canvas);
-                        else if (Page.Game is null && !Page.Extra())
-                            Screen.ShowUniversalMenu(profile, opener ?? Canvas);
                     }
                 };
                 Context = context;
@@ -182,16 +184,22 @@ public partial class ProfilesScreen
 
         public void Open(PanelPage page)
         {
-            Page.Left();
+            var from = Page;
+            from.Left();
             _pages.Add(page);
-            Change(page.Sound.In);
+            Change(from, PanelTrip.Way(from, page), forward: true, page.Sound.In);
         }
 
-        private void Change(PanelCue cue)
+        private void Change(PanelPage from, PanelRoute route, bool forward, PanelCue cue)
         {
             Page.Entered();
             _fade = 0;
-            Mesh.Look(Page.View, instant: Still);
+            if (Still || !Canvas.IsVisibleInTree())
+                route = PanelRoute.Fade;
+            _trip.Start(from, Page, route, forward);
+            // From sphere to sphere, the mesh of the new one is taken when the first is already far.
+            if (route != PanelRoute.Spheres)
+                Mesh.Look(Page.View, instant: Still);
             Sounds?.Play(cue);
             Canvas.AccessibilityDescription = Page.Spoken;
             Screen.RefreshInputHints();
@@ -201,10 +209,10 @@ public partial class ProfilesScreen
         {
             if (_pages.Count < 2)
                 return;
-            var cue = Page.Sound.Out;
-            Page.Left();
+            var from = Page;
+            from.Left();
             _pages.RemoveAt(_pages.Count - 1);
-            Change(cue);
+            Change(from, PanelTrip.Way(Page, from), forward: false, from.Sound.Out);
         }
 
         public void Back()
@@ -221,7 +229,7 @@ public partial class ProfilesScreen
         /// <summary>The music shortcut: the player, or the collection when nothing plays; pressed again, back.</summary>
         public void OpenPlayer()
         {
-            if (Page is PanelPlayer)
+            if (Page is PanelPlayer or PanelVisualizer)
                 Back();
             else if (Page is not PanelTrailer)
                 Open(Screen._music.Active ? new PanelPlayer(this) : new PanelMusic(this, PanelMusicList.Root));
@@ -306,8 +314,10 @@ public partial class ProfilesScreen
 
         private void Draw(PanelCanvas canvas)
         {
-            using (canvas.Group(alpha: (float)_fade))
+            canvas.Wide = Page.Wide;
+            using (canvas.Group(alpha: _trip.On ? 1 : (float)_fade))
                 Page.Draw(canvas);
+            canvas.Wide = (1, 512);
             if (_statusShown.Length > 0)
             {
                 canvas.Fill("#010a02", 0.94f, new(212, 690), new(812, 690), new(812, 732), new(212, 732));
@@ -325,9 +335,12 @@ public partial class ProfilesScreen
             if (!shown)
                 return;
             Page.Tick(delta);
-            Mesh.Visible = !Page.HidesMesh;
+            Mesh.Visible = !Page.HidesMesh || _trip.On;
             bool ready = Canvas.Complete;
-            if (ready && _fade < 1)
+            _trip.Move(delta, ready);
+            if (_trip.On)
+                _fade = 1;
+            else if (ready && _fade < 1)
                 _fade = Still ? 1 : Math.Min(1, _fade + delta / 0.24);
             // The other screens are drawn ahead, one piece at a time, once the one in front is whole.
             if (_fade >= 1 && _warm.TryPeek(out string? next) && PanelKit.TryPiece(next, Canvas.Pixels, Canvas.Tone, Canvas.Contrast, out _))
@@ -407,34 +420,38 @@ public partial class ProfilesScreen
                 hints.Add(new(Screen.HintKey(ShortcutAction.Inspect), T("Inspeccionar", "Inspect"), Inspect));
             if (Page.ExtraName is { } extra)
                 hints.Add(new(Screen.HintKey(ShortcutAction.ViewOptions), extra, () => Screen._viewOptions?.Invoke(Canvas)));
+            hints.Add(new(Screen.HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => Screen.OpenSearch(Context!)));
             hints.Add(new(Screen._lastInput == InputKind.Controller ? "≡" : Screen.HintKey(ShortcutAction.Universal), T("Menú", "Menu"),
                 () => Screen.ShowUniversalMenu(Profile!, Canvas)));
             return hints;
         }
 
         /// <summary>A round button of the panel with the key that does it now and its word, as the canvas places them.</summary>
-        public void Button(PanelCanvas canvas, char place, float x, float y, float turn, string word, float wordX, float wordY, float size = 21, float slope = 0, float scale = 1)
-        {
-            bool controller = Screen._lastInput == InputKind.Controller;
-            string key = place switch
-            {
-                'A' => controller ? LauncherInput.ButtonLabel(Screen.CurrentSymbols(), Screen._controls.Confirm) : "Enter",
-                'B' => controller ? LauncherInput.ButtonLabel(Screen.CurrentSymbols(), Screen._controls.Back) : "Esc",
-                _ => Screen.HintKey(ShortcutAction.ViewOptions)
-            };
-            if (key.Length == 1 && char.IsAsciiLetterOrDigit(key[0]))
-                canvas.Title(x, y + 9.5f * scale, key, 19 * scale, "#a6f05a", PanelAlign.Middle, wide: 0.95f, turn: Mathf.DegToRad(turn * 0.4f));
-            else
-                canvas.Text(x, y + (key.Length == 1 ? 9 : 6) * scale, key, (key.Length == 1 ? 25 : 16) * scale, "#a6f05a", PanelAlign.Middle, wide: 0.86f, max: 38 * scale);
-            Action press = place switch { 'A' => Accept, 'B' => Back, _ => () => Page.Extra() };
-            canvas.Zone(x - 32 * scale, y - 36 * scale, 64 * scale, 72 * scale, null, press);
-            var align = place == 'A' ? PanelAlign.Left : PanelAlign.Right;
-            float width = canvas.Text(wordX, wordY, word, size, size < 19 ? "#8fc83a" : "#7fb832", align, slope, 0.86f, 190);
-            canvas.Zone(align == PanelAlign.Left ? wordX : wordX - width, wordY - size, width, size * 1.3f, null, press);
-        }
+        public void Button(PanelCanvas canvas, char place, float x, float y, float turn, string word, float wordX, float wordY, float size = 21, float slope = 0, float scale = 1) =>
+            Screen.PanelButton(canvas, place, x, y, turn, word, wordX, wordY, size, slope, scale, place switch { 'A' => Accept, 'B' => Back, _ => () => Screen._viewOptions?.Invoke(Canvas) });
 
         public string BackWord => T("ATRÁS", "BACK");
         public string SelectWord => T("SELECCIONAR", "SELECT");
+    }
+
+    /// <summary>What a round button of the panel says over its piece, and its word.</summary>
+    private void PanelButton(PanelCanvas canvas, char place, float x, float y, float turn, string word, float wordX, float wordY, float size, float slope, float scale, Action press)
+    {
+        bool controller = _lastInput == InputKind.Controller;
+        string key = place switch
+        {
+            'A' => controller ? LauncherInput.ButtonLabel(CurrentSymbols(), _controls.Confirm) : "Enter",
+            'B' => controller ? LauncherInput.ButtonLabel(CurrentSymbols(), _controls.Back) : "Esc",
+            _ => HintKey(ShortcutAction.ViewOptions)
+        };
+        if (key.Length == 1 && char.IsAsciiLetterOrDigit(key[0]))
+            canvas.Title(x, y + 9.5f * scale, key, 19 * scale, "#a6f05a", PanelAlign.Middle, wide: 0.95f, turn: Mathf.DegToRad(turn * 0.4f));
+        else
+            canvas.Text(x, y + (key.Length == 1 ? 9 : 6) * scale, key, (key.Length == 1 ? 25 : 16) * scale, "#a6f05a", PanelAlign.Middle, wide: 0.86f, max: 38 * scale);
+        canvas.Zone(x - 32 * scale, y - 36 * scale, 64 * scale, 72 * scale, null, press);
+        var align = place == 'A' ? PanelAlign.Left : PanelAlign.Right;
+        float width = canvas.Text(wordX, wordY, word, size, size < 19 ? "#8fc83a" : "#7fb832", align, slope, max: 190);
+        canvas.Zone(align == PanelAlign.Left ? wordX : wordX - width, wordY - size, width, size * 1.3f, null, press);
     }
 
     /// <summary>One screen of the panel.</summary>
@@ -447,6 +464,8 @@ public partial class ProfilesScreen
         protected string Capitals(string text) => text.ToUpper(Screen.PlayCulture());
 
         public abstract PanelView View { get; }
+        /// <summary>How much the page is widened from the 4:3 of its captures, and around where; tools/panel widens its pieces the same.</summary>
+        public virtual (float Size, float About) Wide => (1, 512);
         public abstract void Draw(PanelCanvas canvas);
         /// <summary>Moves the selection; false when there is nothing that way.</summary>
         public abstract bool Move(int x, int y);
@@ -483,29 +502,44 @@ public partial class ProfilesScreen
     private sealed class PanelMain(PanelDeck deck, int at = 0) : PanelPage(deck)
     {
         private static readonly (float X, float Y, float Width, float Slope, Vector2 Pod)[] Bars =
-            [(559, 170, 314, -0.012f, new(500, 181)), (588, 267, 316, 0.002f, new(530, 271)), (588, 364, 316, 0.006f, new(530, 362)), (561, 456, 314, 0.012f, new(500, 447))];
+            [(559, 170, 390, -0.012f, new(500, 181)), (588, 267, 392, 0.002f, new(530, 271)), (588, 364, 392, 0.006f, new(530, 362)), (561, 456, 390, 0.012f, new(500, 447))];
+        /// <summary>The whole group is larger than in the captures and to the left, to use the width; its pieces come so from tools/panel.</summary>
+        private const float Size = 1.15f;
+        private static readonly Vector2 Corner = new(-80.3f, -24.95f), Middle = Corner + new Vector2(322, 313) * Size;
         private int _at = at;
+        /// <summary>The parts around the sphere: how far they have turned, how fast they go and where the selection takes them.</summary>
+        private float _turned, _speed, _goal;
 
         public override PanelView View => new();
         private string Name(int bar) => bar switch { 0 => T("JUEGOS", "GAMES"), 1 => T("MÚSICA", "MUSIC"), 2 => T("VÍDEOS", "VIDEOS"), _ => T("AJUSTES", "SETTINGS") };
         public override string Spoken => Name(_at);
         public override Func<PanelDeck, PanelPage> Again() => deck => new PanelMain(deck, _at);
-        public override bool Extra()
-        {
-            if (Deck.Preview)
-                return true;
-            Deck.Open(new PanelSearch(Deck));
-            return true;
-        }
-        public override string? ExtraName => T("Buscar", "Search");
-
         public override PanelCue MoveCue(int y) => y > 0 ? PanelCue.BarDown : PanelCue.BarUp;
         public override bool Move(int x, int y)
         {
             if (y == 0)
                 return false;
+            Turn(y);
             _at = Wrap(_at + y, 4);
             return true;
+        }
+
+        /// <summary>As in the original, choosing another bar turns the parts around the sphere, each its own way.</summary>
+        private void Turn(int step)
+        {
+            if (!Deck.Still)
+                _goal += step * 0.8f;
+        }
+
+        public override void Tick(double delta)
+        {
+            // A spring: it starts at once, goes a little past its place and settles.
+            float time = Math.Min(0.05f, (float)delta);
+            for (int part = 0; part < 4; part++)
+            {
+                _speed += ((_goal - _turned) * 46 - _speed * 8.5f) * time / 4;
+                _turned += _speed * time / 4;
+            }
         }
 
         public override void Accept()
@@ -518,14 +552,16 @@ public partial class ProfilesScreen
 
         public override void Draw(PanelCanvas canvas)
         {
-            var middle = new Vector2(322, 313);
             float time = (float)Deck.Clock, sway = Deck.Still || !Deck.Look.MovingMesh ? 0 : 1;
             canvas.Piece("main-back");
-            canvas.Piece("main-fins", turn: sway * 0.022f * MathF.Sin(time * 0.55f), about: middle);
+            canvas.Piece("main-rings", turn: -1.6f * _turned - sway * time * 0.05f, about: Middle);
+            canvas.Piece("main-fins", turn: _turned + sway * 0.022f * MathF.Sin(time * 0.55f), about: Middle);
             canvas.Piece("main-core");
             canvas.Piece(Deck.Look.Emblem == PanelEmblem.Prism ? "main-emblemPrism" : "main-emblemX");
-            canvas.Piece("main-shell", turn: sway * 0.012f * MathF.Sin(time * 0.4f + 1), about: middle);
+            canvas.Piece("main-links");
+            canvas.Piece("main-shell", turn: -0.7f * _turned + sway * 0.012f * MathF.Sin(time * 0.4f + 1), about: Middle);
             canvas.Rest("main");
+            using var group = canvas.Group(Corner.X, Corner.Y, Size);
             for (int bar = 0; bar < Bars.Length; bar++)
             {
                 var (x, y, width, slope, pod) = Bars[bar];
@@ -533,9 +569,11 @@ public partial class ProfilesScreen
                 canvas.Piece($"main-{(on ? "on" : "off")}{bar}");
                 canvas.Title(x + 13, y + 30 + slope * 13, Name(bar), 18.5f, on ? "#1c4a06" : "#8fd63c", slope: slope, wide: 1.14f, max: width - 40);
                 int own = bar;
-                canvas.Zone(pod.X - 34, y - 12, x + width - pod.X + 34, 62, () => _at = own, Deck.Accept);
+                canvas.Zone(pod.X - 34, y - 12, x + width - pod.X + 34, 62, () => { if (_at != own) Turn(own - _at); _at = own; }, Deck.Accept);
             }
-            Deck.Button(canvas, 'A', 723, 644, -12, Deck.SelectWord, 764, 657, slope: 0.045f);
+            // The button keeps its size: the group is undone for it.
+            using var whole = canvas.Group(-Corner.X / Size, -Corner.Y / Size, 1 / Size);
+            Deck.Button(canvas, 'A', 880, 650, -12, Deck.SelectWord, 924, 663, slope: 0.045f);
         }
     }
 
@@ -570,6 +608,7 @@ public partial class ProfilesScreen
         }
 
         public override PanelView View => new(Turn: 8, Y: 300);
+        public override (float Size, float About) Wide => (1.13f, 512);
         public override (PanelCue In, PanelCue Out) Sound => (PanelCue.GamesIn, PanelCue.GamesOut);
         private string Name(int arm) => arm switch
         {
@@ -641,7 +680,6 @@ public partial class ProfilesScreen
         private const float Top = 249;
         private static readonly float[] Discs = [513, 600, 686, 770];
         private readonly PanelShelf _shelf;
-        private readonly string _filter;
         private readonly List<Section> _sections = [];
         private readonly Dictionary<long, string[]> _facts = [];
         private readonly int _total;
@@ -649,9 +687,9 @@ public partial class ProfilesScreen
         private float _scroll;
         private bool _placed;
 
-        public PanelLibrary(PanelDeck deck, PanelShelf shelf, long selected = 0, string filter = "") : base(deck)
+        public PanelLibrary(PanelDeck deck, PanelShelf shelf, long selected = 0) : base(deck)
         {
-            (_shelf, _filter) = (shelf, filter);
+            _shelf = shelf;
             var all = Games(deck);
             _total = all.Count;
             Section Group(string name, IEnumerable<GameEntry> games) => new(name, Brief(name), [.. games.Select(game => new Item(game.Title, game, null))]);
@@ -661,8 +699,6 @@ public partial class ProfilesScreen
                     ? deck.Data.Xmb.Categories(deck.ProfileId).Where(row => row.Collection is null)
                         .Select(row => Group(row.Name, row.Games.Where(game => wanted.ContainsKey(game.Id))))
                     : [];
-            if (filter.Length > 0)
-                all = [.. all.Where(game => PanelSearch.Matches(Screen, game, filter))];
             switch (shelf)
             {
                 case PanelShelf.Recent:
@@ -738,20 +774,15 @@ public partial class ProfilesScreen
         public override IReadOnlyList<GameEntry>? Siblings => _sections.Count == 0 ? null : [.. _sections[_section].Items.Select(item => item.Entry).OfType<GameEntry>()];
         public override string Spoken => Current is { } item ? $"{item.Title}, {_sections[_section].Name}" : T("Biblioteca vacía", "Library is empty");
         public override PanelView View => new(Turn: 20, Cell: 0.045f, Bright: 0.62f, Line: "4fd63a", Near: "0a5a06", Middle: "0c6a08", Far: "0a5206");
+        public override (float Size, float About) Wide => (1.2f, 498);
         public override void Details() => Screen.ShowMetadata(Deck.Profile!, Game!, Deck.Return());
 
         public override Func<PanelDeck, PanelPage> Again()
         {
-            var (shelf, filter, id) = (_shelf, _filter, Current?.Entry?.Id ?? Current?.App?.Id ?? 0);
-            return deck => new PanelLibrary(deck, shelf, id, filter);
+            var (shelf, id) = (_shelf, Current?.Entry?.Id ?? Current?.App?.Id ?? 0);
+            return deck => new PanelLibrary(deck, shelf, id);
         }
 
-        public override bool Extra()
-        {
-            if (!Deck.Preview)
-                Deck.Open(new PanelSearch(Deck, _filter));
-            return true;
-        }
         public override string? ExtraName => null;
 
         public override (PanelCue In, PanelCue Out) Sound => (PanelCue.LibraryIn, PanelCue.LibraryOut);
@@ -787,7 +818,7 @@ public partial class ProfilesScreen
         {
             if (Current is not { } item)
             {
-                if (_filter.Length == 0 && _shelf == PanelShelf.All && !Deck.Preview)
+                if (_shelf == PanelShelf.All && !Deck.Preview)
                     Screen.ShowUniversalMenu(Deck.Profile!, Deck.Canvas);
                 return;
             }
@@ -850,13 +881,13 @@ public partial class ProfilesScreen
                 }
                 if (_sections.Count == 0)
                 {
-                    canvas.Text(640, 330, _filter.Length > 0 ? T("Ningún juego coincide", "No game matches") : _shelf switch
+                    canvas.Text(640, 330, _shelf switch
                     {
                         PanelShelf.Recent => T("Aún no has jugado a nada", "Nothing played yet"), PanelShelf.Favourites => T("Aún no hay favoritos", "No favourites yet"),
                         PanelShelf.Collections => T("Aún no hay colecciones", "No collections yet"), PanelShelf.Apps => T("Aún no hay aplicaciones", "No applications yet"),
                         _ => T("La biblioteca está vacía", "The library is empty")
                     }, 26, "#d3e6cf", PanelAlign.Middle, max: 360);
-                    if (_filter.Length == 0 && _shelf == PanelShelf.All)
+                    if (_shelf == PanelShelf.All)
                         canvas.Text(640, 360, T("Añade juegos desde el menú", "Add games from the menu"), 20, "#8fe04a", PanelAlign.Middle, max: 360);
                 }
             }
@@ -866,7 +897,7 @@ public partial class ProfilesScreen
             {
                 int shown = _sections.Sum(section => section.Items.Count);
                 canvas.Text(289, 169, T($"TOTAL: {_total}   MOSTRADOS: {shown}", $"TOTAL: {_total}   SHOWN: {shown}"), 19, "#8fe04a", wide: 0.95f, max: 390);
-                string title = _filter.Length > 0 ? $"«{_filter}»" : _shelf switch
+                string title = _shelf switch
                 {
                     PanelShelf.Recent => T("RECIENTES", "RECENT"), PanelShelf.Favourites => T("FAVORITOS", "FAVOURITES"), PanelShelf.Collections => T("COLECCIONES", "COLLECTIONS"),
                     PanelShelf.Apps => T("APLICACIONES", "APPLICATIONS"), _ => T("BIBLIOTECA", "LIBRARY")
@@ -881,7 +912,7 @@ public partial class ProfilesScreen
                 }
                 Deck.Button(canvas, 'B', 241, 607, 24, "", 0, 0, scale: 0.8f);
                 Deck.Button(canvas, 'A', 300, 584, 24, "", 0, 0, scale: 0.8f);
-                Deck.Button(canvas, 'Y', 176, 634, 24, T("BUSCAR", "SEARCH"), 148, 662, 17, -0.03f, 0.8f);
+                Deck.Button(canvas, 'Y', 176, 634, 24, T("OPCIONES", "OPTIONS"), 148, 662, 17, -0.03f, 0.8f);
             }
         }
 
@@ -930,6 +961,7 @@ public partial class ProfilesScreen
         private int _at = at;
 
         public override PanelView View => new(Turn: 26, Cell: 0.06f, Pitch: 0.05f, Y: 300);
+        public override (float Size, float About) Wide => (1.35f, 480);
         public override GameEntry Game => game;
         public override string Spoken => $"{Name(_at)}, {game.Title}";
         public override (Rect2 Area, float Radius)? Selection => (new Rect2(386, Rows[_at] - 2, 214, 40), 6);
@@ -1006,195 +1038,6 @@ public partial class ProfilesScreen
                 20, "#8fc83a", wide: 0.9f, max: 260);
             Deck.Button(canvas, 'B', 295, 640, 14, Deck.BackWord, 262, 664, slope: -0.045f);
             Deck.Button(canvas, 'A', 700, 643, -14, Deck.SelectWord, 740, 668, slope: 0.045f);
-        }
-    }
-
-    // ---- The search -----------------------------------------------------------------------------------------------
-
-    private sealed class PanelSearch : PanelPage
-    {
-        private enum Set { Letters, Accents, Symbols }
-        private const int Limit = 40;
-        private static readonly string[] Letters = ["abcdefg123", "hijklmn456", "ñopqrst789", "uvwxyz"];
-        private static readonly string[] Accents = ["áéíóúüñç¿¡", "àèìòùâêîôû", "äëïöæøåãõß", "ýÿœšžð"];
-        private static readonly string[] Symbols = [".,:;!?()-+", "'\"/\\&%$€#@", "*=<>[]{}|~", "0_^ªº™"];
-        private static readonly float[] Columns = [400, 447, 494, 541, 589, 636, 687, 734, 781, 828];
-        private readonly IReadOnlyList<GameEntry> _games;
-        private string _text;
-        private int _at, _count;
-        private bool _shift, _locked;
-        private Set _set;
-
-        public PanelSearch(PanelDeck deck, string text = "") : base(deck)
-        {
-            _games = PanelLibrary.Games(deck);
-            _text = text;
-            _at = 5;
-            Count();
-        }
-
-        public static bool Matches(ProfilesScreen screen, GameEntry game, string text)
-        {
-            const System.Globalization.CompareOptions loose = System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace;
-            var compare = screen.PlayCulture().CompareInfo;
-            return text.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word => compare.IndexOf(game.Title, word, loose) >= 0 || compare.IndexOf(game.Platform, word, loose) >= 0);
-        }
-
-        private void Count() => _count = _text.Trim().Length == 0 ? _games.Count : _games.Count(game => Matches(Screen, game, _text));
-
-        public override PanelView View => new(Turn: 5, Bright: 0.55f, Near: "000400", Middle: "000a01", Far: "011203");
-        public override string Spoken => $"{_text} {Key(_at)}";
-        public override string HintKey => "search";
-        public override PanelCue AcceptCue => PanelCue.Key;
-        public override bool HidesHints => false;
-        public override Func<PanelDeck, PanelPage> Again()
-        {
-            string kept = _text;
-            return deck => new PanelSearch(deck, kept);
-        }
-
-        /// <summary>The keys in the order of their pieces: five words, the letters by rows, delete, space and the two arrows.</summary>
-        private string Key(int key)
-        {
-            switch (key)
-            {
-                case 0: return T("LISTO", "DONE");
-                case 1: return T("MAYÚSCULAS", "SHIFT");
-                case 2: return T("BLOQ MAYÚS", "CAPS LOCK");
-                case 3: return _set == Set.Accents ? T("LETRAS", "LETTERS") : T("ACENTOS", "ACCENTS");
-                case 4: return _set == Set.Symbols ? T("LETRAS", "LETTERS") : T("SÍMBOLOS", "SYMBOLS");
-                case 41: return T("BORRAR", "DELETE");
-                case 42: return T("ESPACIO", "SPACE");
-                case 43: return "‹";
-                case 44: return "›";
-            }
-            int row = (key - 5) / 10, column = (key - 5) % 10;
-            string letter = (_set switch { Set.Accents => Accents, Set.Symbols => Symbols, _ => Letters })[row][column].ToString();
-            if (letter == "ñ" && _set == Set.Letters && Screen._language == LauncherLanguage.English)
-                letter = "0";
-            return _shift != _locked && letter != "ß" ? letter.ToUpperInvariant() : letter;
-        }
-
-        private static Rect2 Area(int key)
-        {
-            if (key < 5)
-                return new(156, 317 + key * 32, 234, 26);
-            if (key < 41)
-                return new(Columns[(key - 5) % 10], 317 + (key - 5) / 10 * 32, 40, 26);
-            return key switch { 41 => new(687, 413, 182, 26), 42 => new(398, 445, 280, 26), 43 => new(687, 445, 88, 26), _ => new(780, 445, 88, 26) };
-        }
-
-        public override bool Move(int x, int y)
-        {
-            // The nearest key that way, among those of the same row or column first.
-            var from = Area(_at);
-            var centre = from.GetCenter();
-            int best = -1;
-            float distance = float.MaxValue;
-            for (int key = 0; key < 45; key++)
-            {
-                if (key == _at)
-                    continue;
-                var area = Area(key);
-                var away = area.GetCenter() - centre;
-                float along = x != 0 ? away.X * x : away.Y * y;
-                if (along < 8)
-                    continue;
-                float gap = x != 0 ? Math.Max(0, Math.Max(area.Position.Y - from.End.Y, from.Position.Y - area.End.Y)) : Math.Max(0, Math.Max(area.Position.X - from.End.X, from.Position.X - area.End.X));
-                float across = x != 0 ? Math.Abs(away.Y) : Math.Abs(away.X);
-                if (x != 0 && across > 10)
-                    continue;
-                float cost = along + gap * 4 + across * 0.2f;
-                if (cost < distance)
-                    (best, distance) = (key, cost);
-            }
-            if (best < 0)
-                return false;
-            _at = best;
-            return true;
-        }
-
-        private void Write(string text)
-        {
-            if (_text.Length + text.Length > Limit)
-                return;
-            _text += text;
-            _shift = false;
-            Count();
-        }
-
-        private void Erase()
-        {
-            if (_text.Length > 0)
-                _text = _text[..^1];
-            Count();
-        }
-
-        public override void Accept()
-        {
-            switch (_at)
-            {
-                case 0: Done(); break;
-                case 1: _shift = !_shift; break;
-                case 2: _locked = !_locked; break;
-                case 3: _set = _set == Set.Accents ? Set.Letters : Set.Accents; break;
-                case 4: _set = _set == Set.Symbols ? Set.Letters : Set.Symbols; break;
-                case 41 or 43: Erase(); break;
-                case 42: Write(" "); break;
-                case 44: Done(); break;
-                default: Write(Key(_at)); break;
-            }
-        }
-
-        private void Done() => Deck.Open(new PanelLibrary(Deck, PanelShelf.All, filter: _text.Trim()));
-
-        public override bool Typed(InputEvent input)
-        {
-            if (input is not InputEventKey { Pressed: true } key || key.CtrlPressed && !key.AltPressed)
-                return false;
-            if (key.Keycode == Godot.Key.Backspace)
-            {
-                Erase();
-                return true;
-            }
-            if (key.Unicode < 32 || key.Unicode == 127)
-                return false;
-            Write(char.ConvertFromUtf32((int)key.Unicode));
-            return true;
-        }
-
-        public override void Draw(PanelCanvas canvas)
-        {
-            canvas.Piece("search-back");
-            for (int key = 0; key < 45; key++)
-                canvas.Piece($"search-{(key == _at ? "on" : "off")}{key}");
-            canvas.Rest("search");
-            using (canvas.Group(-358.4f, -269.5f, 1.7f))
-            {
-                using (canvas.Group(alpha: 0.42f))
-                {
-                    canvas.Title(212, 206, T("BIBLIOTECA", "LIBRARY"), 17, "#5f9a22", slope: 0.03f, wide: 1.25f);
-                    canvas.Text(236, 240, T("Todos los juegos", "All games"), 19, "#1c3a06", slope: 0.03f, max: 156);
-                }
-                canvas.Title(540, 245, T("BUSCAR JUEGO", "FIND GAME"), 14, "#a6d83a", PanelAlign.Middle, wide: 1.3f);
-                bool caret = Deck.Still || (int)(Deck.Clock * 2) % 2 == 0;
-                float end = canvas.Text(314, 281, _text, 24, "#c6d8b0", max: 360);
-                if (caret)
-                    canvas.Line("#c6d8b0", 1.6f, new(316 + end, 263), new(316 + end, 284));
-                canvas.Text(776, 280, _count == 1 ? T("1 juego", "1 game") : T($"{_count} juegos", $"{_count} games"), 18, "#8fc83a", PanelAlign.Right);
-                for (int key = 0; key < 45; key++)
-                {
-                    var area = Area(key);
-                    bool on = key == _at, held = key == 1 && _shift || key == 2 && _locked || key == 3 && _set == Set.Accents || key == 4 && _set == Set.Symbols;
-                    float x = key < 5 ? 272 : key < 41 ? area.Position.X + 20 : key == 41 ? 778 : key == 42 ? 538 : key == 43 ? 730 : 824;
-                    float size = key < 5 || key is 41 or 42 ? 18 : key < 41 ? 20 : 22;
-                    canvas.Text(x, area.Position.Y + (key > 42 ? 19 : key is 41 or 42 ? 18 : 20), Key(key), size, on ? "#1c3a06" : held ? "#eaf03a" : "#a6cf6a", PanelAlign.Middle, max: area.Size.X - 14);
-                    int own = key;
-                    canvas.Zone(area.Position.X, area.Position.Y, area.Size.X, area.Size.Y, () => _at = own, Deck.Accept);
-                }
-                Deck.Button(canvas, 'B', 276, 567, 10, Deck.BackWord, 240, 590, 18, -0.05f, 0.72f);
-                Deck.Button(canvas, 'A', 743, 566, -10, Deck.SelectWord, 780, 585, 18, 0.05f, 0.72f);
-            }
         }
     }
 }

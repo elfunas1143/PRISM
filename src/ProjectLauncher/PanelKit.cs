@@ -285,6 +285,15 @@ public partial class PanelMesh : ColorRect
     public bool Contrast { get; set; }
     /// <summary>The mesh drifts slowly; otherwise it stays as in the canvas.</summary>
     public bool Moving { get; set; }
+    /// <summary>How far the view has turned inside the sphere, in radians: the way to the player goes to its right.</summary>
+    public float Turned { get; set; }
+    /// <summary>
+    /// The two spheres of the way from a screen to another, over black: their centre and radius in the units of the canvas.
+    /// Null inside a sphere, where the mesh fills the window.
+    /// </summary>
+    public (Vector3 Leaving, Vector3 Entering)? Spheres { get; set; }
+    /// <summary>The radius from which a sphere fills the whole window.</summary>
+    public float Reach => PanelKit.Frame.Size.X / 2 * Math.Max(1, Size.Length() / Math.Max(1, Size.Y) / (PanelKit.Frame.Size.Length() / PanelKit.Frame.Size.Y)) * 1.2f;
 
     public PanelMesh()
     {
@@ -300,9 +309,22 @@ public partial class PanelMesh : ColorRect
                 uniform vec2 frame_origin;
                 uniform vec2 frame_size;
                 uniform float yaw; uniform float pitch; uniform float cell; uniform float turn; uniform vec2 centre; uniform float bright;
+                uniform float journey = 0.0; uniform vec3 leaving; uniform vec3 entering; uniform float reach = 800.0; uniform vec2 middle;
                 uniform vec4 line_colour; uniform vec4 near_colour; uniform vec4 middle_colour; uniform vec4 far_colour;
                 void fragment() {
-                    vec2 at = frame_origin + UV * frame_size;
+                    vec2 raw = frame_origin + UV * frame_size, at = raw;
+                    float pixel = frame_size.x * length(vec2(dFdx(UV.x), dFdy(UV.x)));
+                    vec3 ball = vec3(middle, reach);
+                    float edge = -reach;
+                    if (journey > 0.5) {
+                        float first = length(raw - leaving.xy) - leaving.z, second = length(raw - entering.xy) - entering.z;
+                        ball = second < first ? entering : leaving;
+                        edge = min(first, second);
+                        // The nearer to its edge, the more of the inside is seen, as through glass.
+                        vec2 v = (raw - ball.xy) / max(ball.z, 1.0);
+                        float bend = 1.0 / sqrt(max(0.12, 1.0 - dot(v, v) * 0.86));
+                        at = middle + v * reach * mix(bend, 1.0, smoothstep(0.35, 1.0, ball.z / reach));
+                    }
                     float away = length(at - vec2(500.0, 330.0)) / 760.0;
                     vec3 back = away < 0.5 ? mix(near_colour.rgb, middle_colour.rgb, away * 2.0) : mix(middle_colour.rgb, far_colour.rgb, clamp(away * 2.0 - 1.0, 0.0, 1.0));
                     vec2 p = (at - centre) / 360.0;
@@ -319,7 +341,6 @@ public partial class PanelMesh : ColorRect
                     // Canvas units per unit of the tiling, from how much the lattice moves across a pixel.
                     vec2 dx = dFdx(q), dy = dFdy(q);
                     float unit = (frame_size.x * length(vec2(dFdx(UV.x), dFdy(UV.x)))) / max(0.00001, sqrt(abs(dx.x * dy.y - dx.y * dy.x)));
-                    float pixel = frame_size.x * length(vec2(dFdx(UV.x), dFdy(UV.x)));
                     float depth = min(1.0, length((at - vec2(512.0, 330.0)) / vec2(700.0, 520.0))) * 4.4;
                     float alpha = 0.0;
                     for (int i = 0; i < 2; i++) {
@@ -328,7 +349,27 @@ public partial class PanelMesh : ColorRect
                         float d = (i == 0 ? far.r : far.g) * unit;
                         alpha = max(alpha, (0.10 + max(level, 0.0) * 0.105) * (1.0 - smoothstep(wide - pixel * 0.6, wide + pixel * 0.6, d)));
                     }
-                    COLOR = vec4(mix(back, line_colour.rgb, clamp(alpha * bright, 0.0, 1.0) * ready), 1.0);
+                    vec3 col = mix(back, line_colour.rgb, clamp(alpha * bright, 0.0, 1.0) * ready);
+                    if (journey > 0.5) {
+                        float away_ = 1.0 - clamp(ball.z / reach, 0.0, 1.0);
+                        vec3 light = mix(line_colour.rgb, vec3(1.0, 1.0, 0.75), 0.25);
+                        // From outside, the sphere is lit from within, with a bright skin and a glow in the dark around it.
+                        float inner = clamp(-edge / max(ball.z, 1.0), 0.0, 1.0);
+                        col += line_colour.rgb * away_ * (0.55 * pow(1.0 - inner, 3.0) + 0.22 * inner);
+                        col += light * away_ * exp(-abs(edge) / (2.0 + ball.z * 0.02)) * 0.9;
+                        // Both glows add up, so the dark between them has no edge.
+                        vec3 dark = vec3(0.0);
+                        for (int i = 0; i < 2; i++) {
+                            vec3 one = i == 0 ? leaving : entering;
+                            dark += line_colour.rgb * (1.0 - clamp(one.z / reach, 0.0, 1.0)) * 0.38 * exp(-max(length(raw - one.xy) - one.z, 0.0) / (12.0 + one.z * 0.35)) * smoothstep(0.0, 60.0, one.z);
+                        }
+                        // A thread of light joins both spheres.
+                        vec2 line = entering.xy - leaving.xy;
+                        float along = clamp(dot(raw - leaving.xy, line) / max(1.0, dot(line, line)), 0.0, 1.0);
+                        dark += line_colour.rgb * 0.3 * exp(-length(raw - leaving.xy - line * along) / 5.0) * step(1.0, min(leaving.z, entering.z));
+                        col = mix(col, dark, smoothstep(-pixel, pixel, edge));
+                    }
+                    COLOR = vec4(col, 1.0);
                 }
                 """
         };
@@ -380,8 +421,16 @@ public partial class PanelMesh : ColorRect
         var whole = Size / scale;
         _material.SetShaderParameter("frame_origin", PanelKit.Frame.GetCenter() - whole / 2);
         _material.SetShaderParameter("frame_size", whole);
-        _material.SetShaderParameter("yaw", _values[0] + (float)(_drift * 0.006));
+        _material.SetShaderParameter("yaw", _values[0] + Turned + (float)(_drift * 0.006));
         _material.SetShaderParameter("pitch", _values[1] + 0.02f * MathF.Sin((float)_drift * 0.07f));
+        _material.SetShaderParameter("journey", Spheres is null ? 0f : 1f);
+        if (Spheres is { } spheres)
+        {
+            _material.SetShaderParameter("leaving", spheres.Leaving);
+            _material.SetShaderParameter("entering", spheres.Entering);
+            _material.SetShaderParameter("reach", Reach);
+            _material.SetShaderParameter("middle", PanelKit.Frame.GetCenter());
+        }
         _material.SetShaderParameter("cell", _values[2]);
         _material.SetShaderParameter("turn", Mathf.DegToRad(_values[3]));
         _material.SetShaderParameter("centre", new Vector2(_values[4], _values[5]));

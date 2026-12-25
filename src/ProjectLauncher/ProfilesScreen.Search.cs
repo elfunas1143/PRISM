@@ -40,8 +40,13 @@ public partial class ProfilesScreen
                 ShadowColor = new Color(0, 0, 0, 0.4f), ShadowSize = 28
             });
         window.Actions.Visible = false;
+        // Over the Panel X it is the keyboard screen of the first Xbox: the plate, with the same search inside.
+        var plate = skin == EditSkin.Panel ? new PanelPlate(this, profile, T("BUSCAR", "SEARCH"), window.Dialog) : null;
         int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
         float unit = font / 16f;
+        // The plate fills the screen, so its words grow with it.
+        if (plate is not null)
+            unit = Math.Clamp(unit * 1.45f * Math.Min(GetWindow().Size.X / 1920f, GetWindow().Size.Y / 1080f), 1, 2.4f);
         int Px(float value) => (int)Math.Round(value * unit);
         int filter = 0;
         var recent = own ? _database.Collections.GetGridPreferences(profile.Id).Appearance.RecentSearches : [];
@@ -97,7 +102,7 @@ public partial class ProfilesScreen
         window.Body.AddChild(results);
 
         // LB and RB change the filter (Todo, Videojuegos, Música, Aplicaciones), over the Grid.
-        var filters = new HBoxContainer { Name = "GlobalSearchFilters" };
+        BoxContainer filters = plate is null ? new HBoxContainer { Name = "GlobalSearchFilters" } : new VBoxContainer { Name = "GlobalSearchFilters" };
         filters.AddThemeConstantOverride("separation", Px(8));
         var filterButtons = new List<Button>();
         string[] filterNames = [T("Todo", "All"), T("Videojuegos", "Video games"), T("Música", "Music"), T("Aplicaciones", "Applications")];
@@ -113,7 +118,7 @@ public partial class ProfilesScreen
                 filters.AddChild(chip);
                 filterButtons.Add(chip);
             }
-            filters.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+            filters.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill });
             filters.AddChild(new Label { Name = "GlobalSearchFilterHint", ThemeTypeVariation = "UniversalCaption", VerticalAlignment = VerticalAlignment.Center,
                 Text = (_lastInput == InputKind.Controller ? "LB RB  " : "Q E  ") + T("Filtro", "Filter") });
             window.Frame.AddChild(filters);
@@ -135,6 +140,26 @@ public partial class ProfilesScreen
             };
         }
 
+        if (plate is not null)
+        {
+            window.Header.RemoveChild(keyboard);
+            filters.AddChild(keyboard);
+            filters.MoveChild(keyboard, filterButtons.Count);
+            foreach (var word in filterButtons.Append(keyboard))
+            {
+                PanelKeyLook(word, Px(19), left: true);
+                word.CustomMinimumSize = new Vector2(0, Px(46));
+                word.ClipText = true;
+            }
+            keyboard.Text = T("TECLADO", "KEYBOARD");
+            PanelFieldLook(field, Px(26));
+            foreach (var label in FindChildrenIn<Label>(filters).Append(count).Append(status))
+                label.AddThemeFontSizeOverride("font_size", Px(18));
+            row.Reparent(plate.Entry, false);
+            filters.Reparent(plate.Left, false);
+            window.Scroll.Reparent(plate.Right, false);
+        }
+
         void SetFilter(int value)
         {
             filter = value;
@@ -151,6 +176,13 @@ public partial class ProfilesScreen
                 var chip = filterButtons[index];
                 chip.Text = counts[index] > 0 ? $"{filterNames[index]}  {counts[index]}" : filterNames[index];
                 chip.SetPressedNoSignal(on);
+                if (plate is not null)
+                {
+                    chip.Text = chip.Text.ToUpper(PlayCulture());
+                    foreach (string colour in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
+                        chip.AddThemeColorOverride(colour, plate.Ink(on ? "#eaf03a" : "#a6cf6a"));
+                    continue;
+                }
                 foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
                     chip.AddThemeStyleboxOverride(state, shelf ? EditKit.Box(on ? EditKit.ShelfBrass : new Color(0.17f, 0.12f, 0.085f, 0.92f), 6, 1, on ? EditKit.ShelfAmber : new Color(EditKit.ShelfBrass, 0.4f), Px(7))
                         : xmb ? new StyleBoxFlat { BgColor = Colors.Transparent, BorderColor = Colors.White, BorderWidthBottom = on ? 2 : 0,
@@ -185,7 +217,10 @@ public partial class ProfilesScreen
                 first.GrabFocus();
         };
         Render();
-        OpenPreferencesDialog(window.Dialog, new Vector2I(Px(1120), Px(780)), field);
+        if (plate is null)
+            OpenPreferencesDialog(window.Dialog, new Vector2I(Px(1120), Px(780)), field);
+        else
+            OpenFullScreenWindow(window.Dialog, field);
 
         void Render()
         {
@@ -356,7 +391,16 @@ public partial class ProfilesScreen
             section.AddThemeConstantOverride("separation", Px(8));
             results.AddChild(section);
             if (shelf || xmb)
-                section.AddChild(OwnHeading(skin, "Heading", $"{title}  {count}"));
+            {
+                var line = OwnHeading(skin, "Heading", $"{title}  {count}");
+                if (plate is not null)
+                    foreach (var word in FindChildrenIn<Label>(line).Concat(line is Label self ? [self] : []))
+                    {
+                        word.AddThemeFontSizeOverride("font_size", Px(18));
+                        word.AddThemeColorOverride("font_color", plate.Ink("#a6d83a"));
+                    }
+                section.AddChild(line);
+            }
             var heading = new Label { Name = "Heading", Text = gridLook ? $"{title}  {count}" : $"{title} · {count}", ThemeTypeVariation = "UniversalHeader" };
             heading.AddThemeFontSizeOverride("font_size", Px(gridLook ? 17 : 20));
             if (gridLook)
@@ -435,6 +479,13 @@ public partial class ProfilesScreen
         if (skin == EditSkin.Grid)
             return GridSearchIcon(parent, name, title, caption, px);
         bool shelf = skin == EditSkin.Shelf;
+        if (skin == EditSkin.Panel)
+        {
+            var key = SearchTile(parent, name, title, caption, px, wide: false);
+            PanelKeyLook(key, px(15), left: false);
+            OwnWords(skin, key);
+            return key;
+        }
         var tile = SearchTile(parent, name, title, caption, px, wide: false);
         foreach (string state in TileStates)
             tile.AddThemeStyleboxOverride(state, shelf ? EditKit.Box(new Color(1, 0.9f, 0.75f, state == "normal" ? 0.05f : 0.11f), 6, 1, new Color(EditKit.ShelfBrass, 0.4f), 0) : new StyleBoxEmpty());
@@ -449,6 +500,13 @@ public partial class ProfilesScreen
         var tile = GridSearchRow(parent, name, title, caption, px);
         if (skin == EditSkin.Grid)
             return tile;
+        if (skin == EditSkin.Panel)
+        {
+            PanelKeyLook(tile, px(15), left: true);
+            TilePicture(tile).Material = null;
+            OwnWords(skin, tile);
+            return tile;
+        }
         bool shelf = skin == EditSkin.Shelf;
         foreach (string state in TileStates)
             tile.AddThemeStyleboxOverride(state, shelf ? EditKit.ShelfSpine(state == "normal" ? 0.05f : 0.11f, state == "normal" ? 0.45f : 0.8f) : EditKit.XmbLine(state == "normal" ? 0 : 0.06f));

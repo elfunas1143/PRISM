@@ -6,10 +6,13 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ## Sin publicar
 
-### Panel, la cuarta interfaz
+### Panel X, la cuarta interfaz
 - Nueva interfaz inspirada en el panel de la primera Xbox: el orbe, las cuatro barras, la malla de fondo y cada juego en un círculo.
-- Tiene su propio reproductor de música, de tráileres y su buscador, y se maneja entera con mando, teclado o ratón.
-- En Ajustes › Personalizar puedes cambiar el color, el emblema del orbe, el movimiento del fondo y los sonidos.
+- Las pantallas se abren viajando de una esfera verde a otra, y las piezas del orbe giran al moverte por el menú.
+- Tiene su propio reproductor de música, con ocho visualizadores, y de tráileres.
+- El buscador y su teclado toman el aspecto de la consola.
+- Se maneja entera con mando, teclado o ratón.
+- En Ajustes › Personalizar puedes cambiar el color, el emblema del orbe (la equis o el prisma de PRISM en verde), el movimiento del fondo y los sonidos.
 
 ## 1.2.0 — 2026-12-24
 

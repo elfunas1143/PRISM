@@ -49,6 +49,11 @@ public partial class PanelCanvas : Control
     /// <summary>Whether every piece asked for in the last frame was ready.</summary>
     public bool Complete { get; private set; }
     public float Pixels => _scale;
+    /// <summary>
+    /// How much the page is widened, and around which place: its coordinates are those of the captures of the original
+    /// (4:3) and this takes them to 16:9. Letters, circles and discs keep their proportions.
+    /// </summary>
+    public (float Size, float About) Wide { get; set; } = (1, 512);
 
     public PanelCanvas()
     {
@@ -83,12 +88,15 @@ public partial class PanelCanvas : Control
         public void Dispose() => (canvas._groupAt, canvas._groupSize, canvas._alpha) = (at, size, alpha);
     }
 
-    private Vector2 Screen(Vector2 point) => _origin + (_groupAt + point * _groupSize) * _scale;
+    private Vector2 Widen(Vector2 point) => new(Wide.About + (point.X - Wide.About) * Wide.Size, point.Y);
+    private Vector2 Screen(Vector2 point) => _origin + Widen(_groupAt + point * _groupSize) * _scale;
     private float Unit => _scale * _groupSize;
-    /// <summary>A place of the canvas (with no group) on the screen.</summary>
-    public Rect2 OnScreen(Rect2 area) => new(GlobalPosition + _origin + area.Position * _scale, area.Size * _scale);
+    /// <summary>A place of the page (with no group) on the screen.</summary>
+    public Rect2 OnScreen(Rect2 area) => new(GlobalPosition + _origin + Widen(area.Position) * _scale, area.Size * new Vector2(Wide.Size, 1) * _scale);
+    /// <summary>Where the mouse is across the page.</summary>
+    public float MouseX => Wide.About + ((GetLocalMousePosition().X - _origin.X) / _scale - Wide.About) / Wide.Size;
     /// <summary>A place of the current group, on the canvas.</summary>
-    public Rect2 Place(Rect2 area) => new(_groupAt + area.Position * _groupSize, area.Size * _groupSize);
+    private Rect2 Place(Rect2 area) => new(Widen(_groupAt + area.Position * _groupSize), area.Size * _groupSize * new Vector2(Wide.Size, 1));
 
     public Color Colour(string hex, float alpha = 1) => Colour(new Color(hex), alpha);
     private Color Colour(Color colour, float alpha)
@@ -100,7 +108,7 @@ public partial class PanelCanvas : Control
     // ---- Pieces ----
 
     /// <summary>Draws a piece where the canvas has it. The pieces carry their own group's place, so only the offset counts.</summary>
-    public void Piece(string name, float alpha = 1, float x = 0, float y = 0, float turn = 0, Vector2 about = default)
+    public void Piece(string name, float alpha = 1, float x = 0, float y = 0, float turn = 0, Vector2 about = default, float size = 1)
     {
         if (!PanelKit.TryPiece(name, _scale, Tone, Contrast, out var piece))
         {
@@ -109,15 +117,15 @@ public partial class PanelCanvas : Control
         }
         if (piece is null)
             return;
-        var area = new Rect2(_origin + (piece.Area.Position + new Vector2(x, y)) * _scale, piece.Area.Size * _scale);
+        var area = new Rect2(_origin + (piece.Area.Position + new Vector2(x * Wide.Size, y)) * _scale, piece.Area.Size * _scale);
         var colour = new Color(1, 1, 1, alpha * _alpha);
-        if (turn == 0)
+        if (turn == 0 && size == 1)
         {
             DrawTextureRect(piece.Texture, area, false, colour);
             return;
         }
-        var pivot = _origin + about * _scale;
-        DrawSetTransform(pivot, turn);
+        var pivot = _origin + Widen(about) * _scale;
+        DrawSetTransform(pivot, turn, Vector2.One * size);
         DrawTextureRect(piece.Texture, new Rect2(area.Position - pivot, area.Size), false, colour);
         DrawSetTransform(Vector2.Zero);
     }
@@ -158,10 +166,13 @@ public partial class PanelCanvas : Control
             return 0;
         if (size < 25)
             size = Math.Min(25, size * TextSize);
+        // The narrow letters of the captures were the 4:3 picture's: here they keep their own width.
+        wide = Math.Max(wide, 1);
+        (slope, max) = (slope / Wide.Size, max * Wide.Size);
         var font = PanelKit.Font;
         // Measured at one size: the letter keeps its shape whatever the window's.
-        float Wide(string words) => font.GetStringSize(words, HorizontalAlignment.Left, -1, 64).X / 64 * size * wide;
-        float width = Wide(text);
+        float Span(string words) => font.GetStringSize(words, HorizontalAlignment.Left, -1, 64).X / 64 * size * wide;
+        float width = Span(text);
         if (max > 0 && width > max)
         {
             float narrow = Math.Max(0.8f, max / width);
@@ -169,20 +180,20 @@ public partial class PanelCanvas : Control
             if (width > max + 0.5f)
             {
                 int keep = Math.Max(1, (int)(text.Length * max / width));
-                while (keep > 1 && Wide(text[..keep].TrimEnd() + "…") > max)
+                while (keep > 1 && Span(text[..keep].TrimEnd() + "…") > max)
                     keep--;
                 text = text[..keep].TrimEnd() + "…";
-                width = Wide(text);
+                width = Span(text);
             }
         }
-        float left = align switch { PanelAlign.Middle => x - width / 2, PanelAlign.Right => x - width, _ => x };
+        float left = align switch { PanelAlign.Middle => -width / 2, PanelAlign.Right => -width, _ => 0 };
         float pixels = Math.Max(1, size * Unit);
         int whole = Math.Max(1, (int)MathF.Round(pixels));
         float fit = pixels / whole;
-        DrawSetTransformMatrix(new Transform2D(new Vector2(wide * fit, slope * wide * fit), new Vector2(0, fit), Screen(new Vector2(left, y + slope * (left - x)))));
+        DrawSetTransformMatrix(new Transform2D(new Vector2(wide * fit, slope * wide * fit), new Vector2(0, fit), Screen(new Vector2(x, y)) + new Vector2(left, slope * left) * Unit));
         DrawString(font, Vector2.Zero, text, HorizontalAlignment.Left, -1, whole, Colour(colour, alpha));
         DrawSetTransformMatrix(Transform2D.Identity);
-        return width;
+        return width / Wide.Size;
     }
 
     public void Text(PanelWarp warp, float x, float y, string text, float size, string colour, PanelAlign align = PanelAlign.Left, float wide = 1, float max = 0)
@@ -200,6 +211,7 @@ public partial class PanelCanvas : Control
             Text(x, y, text.ToUpper(System.Globalization.CultureInfo.CurrentCulture), height * 1.25f, colour, align, slope, 0.95f, max);
             return;
         }
+        (slope, max) = (slope / Wide.Size, max * Wide.Size);
         float unit = height / 6, width = title.Width * unit * wide;
         if (max > 0 && width > max)
         {
@@ -209,10 +221,11 @@ public partial class PanelCanvas : Control
                 unit *= narrow / 0.6f;
             width = title.Width * unit * wide;
         }
-        float left = align switch { PanelAlign.Middle => x - width / 2, PanelAlign.Right => x - width, _ => x };
+        float left = align switch { PanelAlign.Middle => -width / 2, PanelAlign.Right => -width, _ => 0 };
+        var (place, size) = (Screen(new Vector2(x, y)), Unit);
         var across = new Vector2(unit * wide, slope * unit * wide);
         var down = new Vector2(0, unit);
-        var start = new Vector2(left + 0.5f * unit * wide, y - 5.5f * unit + slope * (left - x));
+        var start = new Vector2(left + 0.5f * unit * wide, -5.5f * unit + slope * left);
         var ink = Colour(colour);
         float thick = Math.Max(1.1f, stroke * unit * MathF.Sqrt(Math.Max(0.4f, wide)) * Unit);
         foreach (var line in title.Lines)
@@ -222,8 +235,8 @@ public partial class PanelCanvas : Control
             {
                 var point = start + across * line[index].X + down * line[index].Y;
                 if (turn != 0)
-                    point = new Vector2(x, y) + (point - new Vector2(x, y)).Rotated(turn);
-                points[index] = Screen(point);
+                    point = point.Rotated(turn);
+                points[index] = place + point * size;
             }
             bool closed = points.Length > 3 && points[0].IsEqualApprox(points[^1]);
             if (closed)
@@ -254,6 +267,22 @@ public partial class PanelCanvas : Control
 
     public void Line(string colour, float width, params Vector2[] points) => DrawPolyline([.. points.Select(Screen)], Colour(colour), Math.Max(1, width * Unit), true);
 
+    /// <summary>A closed line around a place, as far from it at each point as <paramref name="reach"/> says; it stays round.</summary>
+    public void Loop(Vector2 centre, float[] reach, float turn, float width, string colour, float alpha = 1)
+    {
+        var points = new Vector2[reach.Length + 1];
+        for (int index = 0; index <= reach.Length; index++)
+            points[index] = Screen(centre) + Vector2.Up.Rotated(turn + index * MathF.Tau / reach.Length) * reach[index % reach.Length] * Unit;
+        DrawPolyline(points, Colour(colour, alpha), Math.Max(1, width * Unit), true);
+    }
+
+    /// <summary>A line outwards from a place, at an angle from the top.</summary>
+    public void Ray(Vector2 centre, float angle, float from, float to, float width, string colour, float alpha = 1)
+    {
+        var way = Vector2.Up.Rotated(angle) * Unit;
+        DrawLine(Screen(centre) + way * from, Screen(centre) + way * to, Colour(colour, alpha), Math.Max(1, width * Unit), true);
+    }
+
     public void Ring(Vector2 centre, float radius, float width, string colour, float alpha = 1) =>
         DrawArc(Screen(centre), radius * Unit, 0, MathF.Tau, 64, Colour(colour, alpha), Math.Max(1, width * Unit), true);
 
@@ -276,7 +305,7 @@ public partial class PanelCanvas : Control
         for (int index = 0; index < sides; index++)
         {
             var round = Vector2.Right.Rotated(index * MathF.Tau / sides);
-            points[index] = Screen(centre + new Vector2(round.X * radius, round.Y * radius * flat + round.X * radius * slope));
+            points[index] = Screen(centre) + new Vector2(round.X * radius, round.Y * radius * flat + round.X * radius * slope) * Unit;
             places[index] = crop.Position + (round / 2 + Vector2.One / 2) * crop.Size;
         }
         DrawPolygon(points, new Color[] { new(1, 1, 1, _alpha) }, places, texture);
@@ -288,7 +317,7 @@ public partial class PanelCanvas : Control
         var box = new Rect2(shape[0], Vector2.Zero);
         foreach (var point in shape)
             box = box.Expand(point);
-        var crop = Cover(texture, proportion > 0 ? proportion : box.Size.X / box.Size.Y);
+        var crop = Cover(texture, proportion > 0 ? proportion : box.Size.X * Wide.Size / box.Size.Y);
         DrawPolygon(shape.Select(Screen).ToArray(), new Color[] { new(1, 1, 1, alpha * _alpha) }, shape.Select(point => crop.Position + (point - box.Position) / box.Size * crop.Size).ToArray(), texture);
     }
 

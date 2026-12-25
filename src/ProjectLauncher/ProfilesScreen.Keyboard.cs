@@ -35,14 +35,23 @@ public partial class ProfilesScreen
         edge.ContentMarginTop = ui.Px(28);
         ui.Pin(board, sheet, 0, null, 0, 0);
         var body = ui.Column(14, "KeyboardBody");
-        sheet.AddChild(body);
+        // Over the search of the Panel X, the keys take the place of the results, on the same plate.
+        var plate = field.Name == "GlobalSearchField" && SkinOver(FrontInterface()?.Type) == EditSkin.Panel && FreshProfile(_store.GetActiveProfile()!) is var writer
+            ? new PanelPlate(this, writer, T("BUSCAR", "SEARCH"), window.Dialog) : null;
+        if (plate is null)
+            sheet.AddChild(body);
+        else
+        {
+            sheet.Visible = false;
+            plate.Inner.AddChild(body);
+        }
 
         string draft = field.Text;
         int caret = draft.Length;
         bool shift = false, symbols = false, confirmed = false;
 
         var written = ui.Row(22);
-        body.AddChild(written);
+        ((Container?)plate?.Entry ?? body).AddChild(written);
         var about = ui.Caption(caption.Length > 42 ? caption[..41] + "…" : caption);
         written.AddChild(about);
         var text = ui.Input("KeyboardText", draft, height: 64, size: 26);
@@ -54,6 +63,11 @@ public partial class ProfilesScreen
         text.ContextMenuEnabled = false;
         text.AccessibilityName = T("Texto escrito", "Typed text");
         text.AddThemeStyleboxOverride("normal", ui.Box(ui.Card, 14, 2, ui.Main, 20));
+        if (plate is not null)
+        {
+            about.Visible = false;
+            PanelFieldLook(text, ui.Pi(38));
+        }
         text.AddThemeConstantOverride("caret_width", Math.Max(1, ui.Pi(3)));
         SetWide(text);
         text.Set("caret_force_displayed", true);
@@ -93,6 +107,12 @@ public partial class ProfilesScreen
                 key.AddThemeStyleboxOverride("focus", ui.Box(ui.Main, 14, 2, ui.Main));
                 key.AddThemeColorOverride("font_focus_color", ui.Ink);
                 key.AddThemeColorOverride("icon_focus_color", ui.Ink);
+            }
+            if (plate is not null)
+            {
+                PanelKeyLook(key, ui.Pi(word ? 22 : 28), left: units != 1);
+                if (word)
+                    key.Text = label.ToUpper(PlayCulture());
             }
             key.Pressed += press;
             row.AddChild(key);
@@ -139,6 +159,8 @@ public partial class ProfilesScreen
         body.AddChild(PrismUi.Spring(vertical: true));
         var help = PrismHintRow(ui, "KeyboardHelp");
         help.Alignment = BoxContainer.AlignmentMode.Center;
+        if (plate is not null)
+            help.Modulate = suggestedCaption.Modulate = PanelInk("#b8f060");
         body.AddChild(help);
         PrismWindowHints(window.Dialog, help, (confirm, back) =>
         {
@@ -283,7 +305,9 @@ public partial class ProfilesScreen
             layer.Text = symbols ? "ABC" : "?123";
             layer.AccessibilityName = symbols ? T("Letras", "Letters") : T("Símbolos", "Symbols");
             if (keys.FindChild("KeyShift", true, false) is Button shiftKey)
-                shiftKey.Text = shift ? T("MAYÚS", "SHIFT") : T("Mayús", "Shift");
+                shiftKey.Text = shift || plate is not null ? T("MAYÚS", "SHIFT") : T("Mayús", "Shift");
+            if (plate is not null && keys.FindChild("KeyShift", true, false) is Button plateShift)
+                plateShift.AddThemeStyleboxOverride("normal", plateShift.GetThemeStylebox(shift ? "hover_pressed" : "disabled"));
         }
 
         void Render()
@@ -300,6 +324,8 @@ public partial class ProfilesScreen
             {
                 var chip = ui.Chip("KeyboardSuggestion", suggestion.Length > 34 ? suggestion[..33] + "…" : suggestion, false, 44);
                 chip.AccessibilityName = T($"Sugerencia: {suggestion}", $"Suggestion: {suggestion}");
+                if (plate is not null)
+                    PanelKeyLook(chip, ui.Pi(20), left: false);
                 string chosen = suggestion;
                 chip.Pressed += () =>
                 {

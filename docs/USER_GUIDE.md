@@ -1,6 +1,6 @@
 # Guía de usuario de Project Launcher
 
-Project Launcher es un launcher de videojuegos y multimedia para Windows 10 (1809 o posterior) y Windows 11. Se maneja con mando, teclado y ratón, y tiene cuatro interfaces que comparten la misma biblioteca: **Cuadrícula**, **Librero**, **XMB** y **Panel**. Está en español e inglés. *English version: [USER_GUIDE.en.md](USER_GUIDE.en.md) (`USER_GUIDE.md` junto al ejecutable).*
+Project Launcher es un launcher de videojuegos y multimedia para Windows 10 (1809 o posterior) y Windows 11. Se maneja con mando, teclado y ratón, y tiene cuatro interfaces que comparten la misma biblioteca: **Cuadrícula**, **Librero**, **XMB** y **Panel X**. Está en español e inglés. *English version: [USER_GUIDE.en.md](USER_GUIDE.en.md) (`USER_GUIDE.md` junto al ejecutable).*
 
 ## 1. Instalación
 
@@ -67,9 +67,9 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 - **Avisos:** al conectar o desconectar un mando aparece un aviso breve.
 - **Mientras juegas:** cuando otra ventana tiene el foco (el juego que abriste, por ejemplo), el programa no responde al mando; vuelve a hacerlo al regresar a él.
 
-## 4. Las tres interfaces
+## 4. Las cuatro interfaces
 
-En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones del juego** (Y / O) abre su ficha, recursos y ajustes, **Inspeccionar** (X / I) muestra su caja en 3D y **Buscar** (View / Ctrl+F) abre el buscador sobre la interfaz: juegos, música y aplicaciones con sus imágenes. Con mando, el campo queda seleccionado y Confirmar (o el botón Teclado) abre el teclado en pantalla. En la Cuadrícula, LB y RB cambian entre Todo, Videojuegos, Música y Aplicaciones, y antes de escribir se ven tus últimas búsquedas y los juegos jugados hace poco. Elegir un juego vuelve a la interfaz con ese juego seleccionado; Atrás la deja como estaba.
+En las cuatro interfaces, **Confirmar** inicia el juego seleccionado, **Opciones del juego** (Y / O) abre su ficha, recursos y ajustes, **Inspeccionar** (X / I) muestra su caja en 3D y **Buscar** (View / Ctrl+F) abre el buscador sobre la interfaz: juegos, música y aplicaciones con sus imágenes. Con mando, el campo queda seleccionado y Confirmar (o el botón Teclado) abre el teclado en pantalla. En la Cuadrícula, LB y RB cambian entre Todo, Videojuegos, Música y Aplicaciones, y antes de escribir se ven tus últimas búsquedas y los juegos jugados hace poco. Elegir un juego vuelve a la interfaz con ese juego seleccionado; Atrás la deja como estaba.
 
 ### Cuadrícula
 
@@ -136,14 +136,15 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 - **Televisor:** reproduce los vídeos del juego. Al elegir uno, la cámara se acerca al televisor, que se enciende, y vuelve al librero cuando lo cierras.
   - En **Editar interfaz › Televisor** (o con Opciones delante del televisor) eliges el modelo (CRT panorámico 16:9, CRT 4:3, CRT con mueble de madera, LCD u OLED), el mueble (color, material y textura), la relación de aspecto y los efectos: curvatura, líneas de barrido, máscara de fósforo y esquinas oscuras en los de tubo; nitidez y reflejo en los modernos.
 
-### Panel
+### Panel X
 
 - **Navegar:** el menú principal lleva a **Juegos**, **Música**, **Vídeos** y **Ajustes**. Los botones dibujados en cada pantalla dicen qué hace cada tecla; Atrás vuelve a la anterior.
 - **Juegos:** elige todos, los recientes, los favoritos, las colecciones o las aplicaciones. En la biblioteca, cada plataforma es un grupo y cada juego, un círculo.
 - **Abrir un juego:** muestra sus opciones, con **Jugar** la primera, y su tráiler, música, ficha y ajustes.
-- **Buscar:** Y (O en el teclado) en el menú principal o en la biblioteca. También puedes escribir directamente.
-- **Personalizar** (Ajustes › Personalizar, o **Editar interfaz** en el menú universal): color, emblema del orbe, movimiento del fondo y sonidos. Cada cambio se ve al momento; **Guardar** lo conserva y Atrás lo deshace.
-- **Sonidos:** el Panel suena de serie, con un ambiente de fondo. En Personalizar puedes dejar solo los de los botones o quitarlos todos. El volumen del ambiente es el de la música ambiental, en Ajustes.
+- **Buscar:** Select (Ctrl + F en el teclado), como en las demás interfaces. LB / RB (Q / E) cambian entre todo, videojuegos, música y aplicaciones.
+- **Música:** el reproductor tiene ocho visualizadores. Pulsa **Visualizador** o Y (O en el teclado) y cambia de uno a otro con izquierda y derecha.
+- **Personalizar** (Ajustes › Personalizar, o **Editar interfaz** en el menú universal): color, emblema del orbe (la equis o el prisma de PRISM), movimiento del fondo y sonidos. Cada cambio se ve al momento; **Guardar** lo conserva y Atrás lo deshace.
+- **Sonidos:** el Panel X suena de serie, con un ambiente de fondo. En Personalizar puedes dejar solo los de los botones o quitarlos todos. El volumen del ambiente es el de la música ambiental, en Ajustes.
 
 ### XMB
 

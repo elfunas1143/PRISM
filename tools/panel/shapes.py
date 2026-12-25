@@ -50,6 +50,15 @@ def shift(p,dx):
                 k+=1
     return out
 FONT="'Share','Trebuchet MS',sans-serif"
+# ---------- de 4:3 a 16:9 ----------
+# Las coordenadas son las de las capturas 4:3. Cada pantalla se ensancha STRETCH[0] veces alrededor de x = STRETCH[1]
+# (PanelPage.Wide en el programa) y lo redondo se compensa para que siga siéndolo.
+STRETCH=[1.0,512]
+def stretch(size,about=512): STRETCH[:]=[size,about]
+def true(cx,g):
+    """un grupo que conserva sus proporciones alrededor de cx aunque la pantalla se ensanche"""
+    k=1/STRETCH[0]
+    return g if k==1 else f'<g transform="matrix({k:.5f} 0 0 1 {cx*(1-k):.3f} 0)">{g}</g>'
 def T(x,y,s,size,fill='#8fc83c',anchor='start',slope=0,sx=1,ls=0,extra=''):
     a={'l':'start','r':'end','m':'middle'}.get(anchor,anchor)
     return f'<text transform="matrix({sx:.3f} {slope*sx:.4f} 0 1 {f(x)} {f(y)})" font-size="{f(size)}" fill="{fill}" text-anchor="{a}"'+(f' letter-spacing="{ls}"' if ls else '')+f' {extra}>{s}</text>'
@@ -58,7 +67,8 @@ def poly(pts,fill,stroke='none',sw=0,op=1,close=True,extra=''):
     return f'<path d="{P(pts,close)}" fill="{fill}"'+(f' stroke="{stroke}" stroke-width="{sw}"' if stroke!='none' else '')+(f' opacity="{op}"' if op!=1 else '')+f' {extra}/>'
 def path(d,fill='none',stroke='none',sw=0,op=1,extra=''):
     return f'<path d="{d}" fill="{fill}"'+(f' stroke="{stroke}" stroke-width="{sw}"' if stroke!='none' else '')+(f' opacity="{op}"' if op!=1 else '')+f' {extra}/>'
-def el(cx,cy,rx,ry,fill,stroke='none',sw=0,op=1,extra=''):
+def el(cx,cy,rx,ry,fill,stroke='none',sw=0,op=1,extra='',raw=False):
+    if rx==ry and not raw: rx=rx/STRETCH[0]
     return f'<ellipse cx="{f(cx)}" cy="{f(cy)}" rx="{f(rx)}" ry="{f(ry)}" fill="{fill}"'+(f' stroke="{stroke}" stroke-width="{sw}"' if stroke!='none' else '')+(f' opacity="{op}"' if op!=1 else '')+f' {extra}/>'
 class Warp:
     """perspectiva de los paneles: y' = c+(y-c)(1+k(x-x0))"""
@@ -139,17 +149,18 @@ def defs(i):
 def cable(d,w=4,op=.9):
     return path(d,stroke='#0c4a10',sw=w+1.4,op=op,extra='stroke-linecap="round"')+path(d,stroke='#6fb83a',sw=w-.6,op=op*.85,extra='stroke-linecap="round"')+path(d,stroke='#0a3a0c',sw=w-2.4,op=op,extra='stroke-linecap="round"')
 def button(i,ch,x,y,rot,rx=25,ry=31):
-    g=f'<g transform="translate({x} {y}) rotate({rot})">'
-    return g+el(0,0,rx+5,ry+5,'#2fae30',op=.16)+el(0,0,rx,ry,f'url(#{i}btn)','#8fe64a',2)+el(0,0,rx-5,ry-6,'none','#0a4a10',1.4,.7)+f'<g transform="rotate({-rot*.6:.1f})">{title(0,9.5,ch,19,"#a6f05a",anchor="m",sx=.95)}</g></g>'
-def plug(x,y,rot): return f'<g transform="translate({x} {y}) rotate({rot})">'+path('M0 -4H9V4H0ZM11 -3H19V3H11Z','#0c5a14','#7fc83a',1.1)+'</g>'
+    # redondos: en 4:3 salían ovalados
+    r=(rx+ry)/2+1; g=f'<g transform="translate({x} {y}) scale({1/STRETCH[0]:.5f} 1) rotate({rot})">'
+    return g+el(0,0,r+5,r+5,'#2fae30',op=.16,raw=True)+el(0,0,r,r,f'url(#{i}btn)','#8fe64a',2,raw=True)+el(0,0,r-5.5,r-5.5,'none','#0a4a10',1.4,.7,raw=True)+f'<g transform="rotate({-rot*.6:.1f})">{title(0,9.5,ch,19,"#a6f05a",anchor="m",sx=.95)}</g></g>'
+def plug(x,y,rot): return f'<g transform="translate({x} {y}) scale({1/STRETCH[0]:.5f} 1) rotate({rot})">'+path('M0 -4H9V4H0ZM11 -3H19V3H11Z','#0c5a14','#7fc83a',1.1)+'</g>'
 def btnA(i,label='SELECCIONAR',x=697,y=662,cab=None,tx=None,ty=None,rot=-14):
     cab=cab or f'M{x+42} {y-19}C{x+120} {y-52} {x+215} {y-5} {x+292} 780'
-    return cable(cab,3.6)+plug(x+24,y-13,-20)+button(i,'A',x,y,rot)+T(tx or x+40,ty or y+27,label,21,'#7fb832',slope=.045,sx=.86)
+    return cable(cab,3.6)+plug(x+29/STRETCH[0],y-14,-20)+button(i,'A',x,y,rot)+T(tx or x+40,ty or y+27,label,21,'#7fb832',slope=.045,sx=.86)
 def btnB(i,label='ATRÁS',x=265,y=660,cab=None,tx=None,ty=None,rot=14):
     cab=cab or f'M{x-42} {y-19}C{x-120} {y-52} {x-250} {y+0} {x-330} 780'
-    return cable(cab,3.6)+plug(x-24,y-13,200)+button(i,'B',x,y,rot)+T(tx or x-38,ty or y+27,label,21,'#7fb832','r',slope=-.045,sx=.86)
+    return cable(cab,3.6)+plug(x-29/STRETCH[0],y-14,200)+button(i,'B',x,y,rot)+T(tx or x-38,ty or y+27,label,21,'#7fb832','r',slope=-.045,sx=.86)
 def jack(x,y,s=1,flip=1):
-    return f'<g transform="translate({x} {y}) scale({s*flip} {s})">'+path('M-13 -9C-6 -2 -6 3 -13 9C-4 9 0 9 5 8A9 9 0 1 0 5 -8C0 -9 -5 -7 -13 -9Z','#0b4a10','#6fae2a',1)+el(4,0,8,8,'#021a04','#8fd03a',1.2)+path('M-1 -4A6 6 0 0 1 8 -4','none','#b6e84a',1.6)+'</g>'
+    return f'<g transform="translate({x} {y}) scale({s*flip/STRETCH[0]:.4f} {s})">'+path('M-13 -9C-6 -2 -6 3 -13 9C-4 9 0 9 5 8A9 9 0 1 0 5 -8C0 -9 -5 -7 -13 -9Z','#0b4a10','#6fae2a',1)+el(4,0,8,8,'#021a04','#8fd03a',1.2,raw=True)+path('M-1 -4A6 6 0 0 1 8 -4','none','#b6e84a',1.6)+'</g>'
 def stripe(pts,w,i,light='#8cc41e',mid='#3f7e12',dark='#0b4210'):
     d=P(pts,False)
     return path(d,stroke=dark,sw=w+3,extra='stroke-linejoin="miter"')+path(d,stroke=mid,sw=w,extra='stroke-linejoin="miter"')+path(d,stroke=light,sw=max(1.4,w*.32),extra='stroke-linejoin="miter"')

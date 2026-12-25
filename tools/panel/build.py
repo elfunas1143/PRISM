@@ -15,7 +15,7 @@ def soft(m):
     return ''.join(n.replace('/>',f' stroke="{c}" stroke-width="{w}" stroke-linejoin="round" opacity="{o*.3:.3f}"/>') for w in (17,12,7,3))
 out={}; defs={}
 for fn in pages:
-    svg=fn()
+    shapes.stretch(1); svg=fn(); k,about=shapes.STRETCH
     name=shapes.PAGE[0]+'-back'
     for part in re.split('(\x01.*?\x02)',svg):
         if part.startswith('\x01'): name=part[1:-1]; continue
@@ -26,6 +26,7 @@ for fn in pages:
         part=re.sub(r'</?defs>','',part); part=re.sub(r' (class|style)="[^"]*"','',part)
         for _ in range(4): part=re.sub(r'<g[^>]*>\s*</g>','',part)
         part=re.sub(r'\s+/>','/>',part).strip()
+        if part and k!=1: part=f'<g transform="matrix({k} 0 0 1 {about*(1-k):.3f} 0)">{part}</g>'
         if part: out[name]=out.get(name,'')+part
 # videos y ajustes comparten marco, orbe y filas
 for k in [k for k in out if k.startswith('videos-o')]: del out[k]

@@ -14,6 +14,7 @@ public partial class ProfilesScreen
         private sealed record Line(string Name, string Title, string Artist, Func<IReadOnlyList<MusicTrack>>? Songs, Action? Open, int Count = 0, long Length = 0);
 
         private static readonly PanelWarp Warp = new(330, -0.0003f, 410);
+        public override (float Size, float About) Wide => (1.12f, 512);
         private static readonly float[] Rows = [205, 236, 266, 298, 328, 360, 392, 426];
         private readonly PanelMusicList _list;
         private readonly long _game;
@@ -182,7 +183,10 @@ public partial class ProfilesScreen
     private sealed class PanelPlayer(PanelDeck deck, bool queue = false) : PanelPage(deck)
     {
         private static readonly PanelWarp Warp = new(330, 0.00021f, 380);
-        private static readonly (float X, float Width)[] Keys = [(359, 48), (411, 50), (466, 51), (521, 52), (580, 134), (720, 142)];
+        private static readonly (float X, float Width)[] Keys = [(359, 48), (411, 50), (466, 51), (521, 52), (580, 92), (678, 98), (782, 108)];
+        private static readonly Vector2 Sphere = new(252, 287);
+        private readonly float[] _loop = new float[96];
+        private double _still;
         private IReadOnlyList<MusicTrack> _songs = [];
         private IReadOnlyList<long> _read = [];
         private int _key = 1, _song = -1, _first;
@@ -190,6 +194,7 @@ public partial class ProfilesScreen
 
         private LauncherMusic Music => Screen._music;
         public override PanelView View => new(Yaw: -0.2f, Turn: 12, Cell: 0.055f, X: 430);
+        public override (float Size, float About) Wide => (1.2f, 540);
         public override (PanelCue In, PanelCue Out) Sound => (PanelCue.PlayerIn, PanelCue.PlayerOut);
         public override string Spoken => _list && _song >= 0 && _song < _songs.Count ? _songs[_song].Title : KeyName(_key);
         public override Func<PanelDeck, PanelPage> Again()
@@ -201,8 +206,22 @@ public partial class ProfilesScreen
         private string KeyName(int key) => key switch
         {
             0 => T("Anterior", "Previous"), 1 => Music.Playing ? T("Pausa", "Pause") : T("Reproducir", "Play"), 2 => T("Parar", "Stop"), 3 => T("Siguiente", "Next"),
-            4 => T("Repetir", "Repeat"), _ => T("Aleatorio", "Shuffle")
+            4 => T("Repetir", "Repeat"), 5 => T("Aleatorio", "Shuffle"), _ => T("Visualizador", "Visualizer")
         };
+
+        public override string? ExtraName => T("Visualizador", "Visualizer");
+        public override bool Extra()
+        {
+            if (Music.Active)
+                Deck.Open(new PanelVisualizer(Deck));
+            return true;
+        }
+        public override void Entered() => _still = 0;
+        public override bool Woken()
+        {
+            _still = 0;
+            return false;
+        }
 
         public override void Tick(double delta)
         {
@@ -217,6 +236,10 @@ public partial class ProfilesScreen
             }
             if (_song < 0 || !_list)
                 _song = Math.Max(0, Music.Queue.Current);
+            Deck.Hear();
+            // Left alone, the song takes the whole screen, as in the original.
+            if (!Deck.Still && Music.Playing && Screen._windowLayer.Count == 0 && Deck.Canvas.HasFocus() && (_still += delta) >= VisualizerIdleSeconds)
+                Extra();
         }
 
         public override bool Move(int x, int y)
@@ -270,13 +293,44 @@ public partial class ProfilesScreen
                     break;
                 case 3: Music.Next(); break;
                 case 4: Music.SetRepeat(Music.Queue.Repeat switch { MusicRepeat.Off => MusicRepeat.All, MusicRepeat.All => MusicRepeat.One, _ => MusicRepeat.Off }); break;
-                default: Music.SetShuffle(!Music.Queue.Shuffle); break;
+                case 5: Music.SetShuffle(!Music.Queue.Shuffle); break;
+                default: Extra(); break;
             }
+        }
+
+        /// <summary>The sphere is one more visualizer: threads of light around a heart that beats with the bass.</summary>
+        private void DrawSphere(PanelCanvas canvas)
+        {
+            var heard = Deck.Heard;
+            float bass = (heard[1] + heard[2] + heard[3] + heard[4]) / 4, time = Deck.Still ? 0 : (float)Deck.Clock;
+            canvas.Piece("player-glow", 0.72f + 0.28f * bass, about: Sphere, size: 0.82f + 0.3f * bass);
+            const int rays = 48;
+            for (int ray = 0; ray < rays; ray++)
+            {
+                // The same music on both sides, from the bass at the foot to the treble at the top.
+                float side = Math.Abs(ray - rays / 2) / (rays / 2f), level = heard[Math.Clamp((int)((1 - side) * 26) + 1, 0, heard.Length - 1)];
+                canvas.Ray(Sphere, ray * MathF.Tau / rays, 104, 108 + 34 * level, 3, "#c6ee3a", 0.25f + 0.6f * level);
+            }
+            foreach (var (radius, swing, waves, speed, width, colour, alpha) in new[]
+                { (78f, 30f, 3, 0.5f, 5f, "#3a0526", 0.85f), (62f, 34f, 5, -0.8f, 2.2f, "#ff9ad6", 0.9f), (44f, 26f, 4, 1.3f, 1.8f, "#fff0fa", 0.85f) })
+            {
+                for (int point = 0; point < _loop.Length; point++)
+                {
+                    float angle = point * MathF.Tau / _loop.Length, side = MathF.Abs(MathF.Sin(angle / 2));
+                    float level = Mathf.Lerp(heard[(int)(side * 20)], heard[Math.Min(heard.Length - 1, (int)(side * 20) + 1)], side * 20 % 1);
+                    _loop[point] = Math.Min(118, radius * (0.9f + 0.25f * bass) + MathF.Sin(angle * waves + time * speed * 3) * (3 + swing * level));
+                }
+                canvas.Loop(Sphere, _loop, time * speed * 0.35f, width, colour, alpha);
+            }
+            canvas.Dot(Sphere, 9 + 12 * bass, "#fff0fa", 0.55f + 0.4f * bass);
         }
 
         public override void Draw(PanelCanvas canvas)
         {
             canvas.Piece("player-back");
+            DrawSphere(canvas);
+            canvas.Piece("player-glass");
+            canvas.Piece("player-frame");
             int count = _songs.Count;
             canvas.Text(Warp, 438, 83, count == 1 ? T("1 canción", "1 song") : T($"{count} canciones", $"{count} songs"), 24, "#a9b8a2", wide: 0.92f);
             canvas.Title(Warp, 396, 115, Music.Album?.Title ?? T("MÚSICA", "MUSIC"), 21, "#86d02a", 1.12f, 440);
@@ -307,8 +361,7 @@ public partial class ProfilesScreen
             float part = Music.LengthMs > 0 ? Math.Clamp(Music.PositionMs / (float)Music.LengthMs, 0, 1) : 0;
             if (part > 0.005f)
                 canvas.Line("#c6ee7a", 8, new(146, 464.5f), new(146 + 158 * part, 464.5f + 4 * part));
-            canvas.Zone(140, 454, 170, 22, null, () => Music.Seek((long)(Music.LengthMs * Math.Clamp((canvas.GetLocalMousePosition().X / canvas.Pixels - (canvas.Size.X / canvas.Pixels - PanelKit.Frame.Size.X) / 2
-                + PanelKit.Frame.Position.X - 146) / 158, 0, 1))));
+            canvas.Zone(140, 454, 170, 22, null, () => Music.Seek((long)(Music.LengthMs * Math.Clamp((canvas.MouseX - 146) / 158, 0, 1))));
 
             for (int key = 0; key < Keys.Length; key++)
             {
@@ -323,9 +376,11 @@ public partial class ProfilesScreen
                 else if (key == 1)
                     canvas.Fill(ink, 1, new(x + 16, y + 10), new(x + 38, y + 22.5f), new(x + 16, y + 35));
                 else if (key == 4)
-                    canvas.Text(x + 67, y + 31, Music.Queue.Repeat == MusicRepeat.One ? T("REPETIR 1", "REPEAT 1") : T("REPETIR", "REPEAT"), 22, ink, PanelAlign.Middle, 0.02f, 0.9f, 118);
+                    canvas.Text(x + width / 2, y + 31, Music.Queue.Repeat == MusicRepeat.One ? T("REPETIR 1", "REPEAT 1") : T("REPETIR", "REPEAT"), 20, ink, PanelAlign.Middle, 0.02f, max: width - 12);
                 else if (key == 5)
-                    canvas.Text(x + 71, y + 31, T("ALEATORIO", "SHUFFLE"), 22, ink, PanelAlign.Middle, 0.02f, 0.9f, 126);
+                    canvas.Text(x + width / 2, y + 31, T("ALEATORIO", "SHUFFLE"), 20, ink, PanelAlign.Middle, 0.02f, max: width - 12);
+                else if (key == 6)
+                    canvas.Text(x + width / 2, y + 31, T("VISUALIZADOR", "VISUALIZER"), 20, ink, PanelAlign.Middle, 0.02f, max: width - 10);
                 int own = key;
                 canvas.Zone(x, y, width, 48, () => (_list, _key) = (false, own), Deck.Accept);
             }
@@ -340,6 +395,7 @@ public partial class ProfilesScreen
     private abstract class PanelRows(PanelDeck deck, int at) : PanelPage(deck)
     {
         private static readonly PanelWarp Warp = new(385, 0.00024f, 416);
+        public override (float Size, float About) Wide => (1.1f, 512);
         private static readonly float[] Rows = [188, 246, 303, 361, 418, 472];
         private int _first;
         protected int At { get; private set; } = at;
@@ -534,6 +590,7 @@ public partial class ProfilesScreen
         private int _at;
 
         public override PanelView View => new(Yaw: -0.1f, Turn: 22, Cell: 0.058f, X: 470);
+        public override (float Size, float About) Wide => (1.12f, 520);
         public override (PanelCue In, PanelCue Out) Sound => (PanelCue.LookIn, PanelCue.LookOut);
         public override string Spoken => _at == 4 ? T("Guardar", "Save") : $"{Name(_at)}: {Value(_at)}";
         public override Func<PanelDeck, PanelPage> Again() => deck => new PanelLook(deck);

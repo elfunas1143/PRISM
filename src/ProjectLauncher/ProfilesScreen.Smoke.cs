@@ -536,6 +536,7 @@ public partial class ProfilesScreen
             if (Part("Panel")) await CheckPanel();
             if (Part("Music")) await CheckMusic();
             if (Part("XmbMusic")) await CheckXmbMusic();
+            if (Part("PanelPlayer")) await CheckPanelPlayer();
             if (Part("StrayBackdrop")) await CheckStrayBackdrop();
             if (Part("YouTubeMusic")) await CheckYouTubeMusic();
             // The Shelf checks measure the digital booklet of the PC game, no longer the PC default (2026-12-18).
@@ -3276,6 +3277,10 @@ public partial class ProfilesScreen
         async Task CheckPanel()
         {
             var profile = _store.GetActiveProfile()!;
+            // The panel's own look and its ways between spheres need normal contrast and movement.
+            var settings = profile.Settings;
+            _store.UpdateSettings(profile.Id, settings with { Display = new DisplayPreferences(100, false, false, 60) });
+            profile = _store.GetActiveProfile()!;
             var game = _library.ListByPlatform("Windows").Single();
             async Task Press(JoyButton button, string page, string message)
             {
@@ -3296,10 +3301,24 @@ public partial class ProfilesScreen
             for (int way = 0; way < ways.Length; way++)
             {
                 await Press(confirm, ways[way], "each bar of the main menu opens its part");
+                // The user's report: Y opened the side menu where it had no use.
+                await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+                await Frame();
+                Require(!AllPopups().Any(popup => popup.Visible && popup.Name.ToString() is "UniversalMenu" or "GlobalSearch") && _panel!.PageName == ways[way]
+                    || _panel!.Page.Game is not null, $"the options button opens neither the side menu nor a search in {ways[way]}");
+                CloseAllWindows();
+                await Until(() => _windowLayer.Count == 0, "no window stays open");
+                await Until(() => !_panel!.Trip.On, "the way between the spheres ends");
                 await Press(back, nameof(PanelMain), "Back returns to the main menu");
                 await Tap(JoyButton.DpadDown);
                 Require(_panel!.Sounds!.LastCue == PanelCue.BarDown || way == ways.Length - 1, "moving through the bars has its sound");
             }
+
+            await Tap(LauncherInput.Button(ShortcutAction.Search));
+            await Until(() => AllPopups().Any(popup => popup.Name == "GlobalSearch" && popup.Visible), "the search button opens the common search over the panel");
+            Require(Dialog("GlobalSearch").GetNodeOrNull("Bounds/PanelPlate") is not null, "the search over the panel is on its plate");
+            await Tap(back);
+            await Until(() => _windowLayer.Count == 0 && _panel?.PageName == nameof(PanelMain), "Back closes the search over the panel");
 
             ShowPanel(profile, PanelLibraryAt(game.Id));
             await Frame();
@@ -3324,7 +3343,30 @@ public partial class ProfilesScreen
             await Press(confirm, nameof(PanelSettings), "Save closes Customise");
             Require(_database.Panel.GetPreferences(profile.Id).Tone == PanelTone.Amber && _panel!.Look.Tone == PanelTone.Amber, "Save keeps the look");
             _database.Panel.SavePreferences(profile.Id, before);
+            _store.UpdateSettings(profile.Id, settings);
+            profile = _store.GetActiveProfile()!;
             // The checks that follow start at the XMB.
+            ShowXmb(profile);
+            await Frame();
+        }
+
+        // The visualizers of the panel's player; it needs the albums the music checks import.
+        async Task CheckPanelPlayer()
+        {
+            var profile = _store.GetActiveProfile()!;
+            Require(_database.Music.Albums().Count > 0, "there is music for the panel's player");
+            _music.Play([.. _database.Music.Albums().Take(1).SelectMany(album => _database.Music.Tracks(album.Id)).Select(track => track.Id)], 0);
+            ShowPanel(profile, new([deck => new PanelMain(deck), deck => new PanelPlayer(deck)]));
+            await Frame();
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+            await Until(() => _panel?.PageName == nameof(PanelVisualizer), "the panel's player opens the visualizers");
+            var shape = _database.Music.GetPreferences(profile.Id).Visualizer;
+            await Tap(JoyButton.DpadRight);
+            Require(_database.Music.GetPreferences(profile.Id).Visualizer != shape, "right changes the visualizer");
+            await Tap(JoyButton.DpadLeft);
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _panel?.PageName == nameof(PanelPlayer), "Back returns to the player");
+            _music.Stop();
             ShowXmb(profile);
             await Frame();
         }
