@@ -61,6 +61,9 @@ public partial class ProfilesScreen
         if (set == "panelmenus")
         {
             await Menus();
+            CloseAllWindows();
+            ShowEditor(editing: profile, previous: profile, onlyInterfaces: true);
+            await shot("interfaces", 1.5);
             return;
         }
         if (set == "panelsearch")

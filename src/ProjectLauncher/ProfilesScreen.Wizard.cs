@@ -50,7 +50,8 @@ public partial class ProfilesScreen
         ResourceKind.Music => "music", ResourceKind.Spine => "shelf", ResourceKind.Disc => "disc", ResourceKind.Manual or ResourceKind.Booklet => "document", _ => "collection"
     };
 
-    private void ShowEditor(LauncherProfile? editing = null, LauncherProfile? previous = null, bool repeat = false, Action? back = null)
+    /// <param name="onlyInterfaces">Only the page of the interfaces, on its own and with its own Save (instrucción del usuario, 2026-12-24).</param>
+    private void ShowEditor(LauncherProfile? editing = null, LauncherProfile? previous = null, bool repeat = false, Action? back = null, bool onlyInterfaces = false)
     {
         bool newProfile = editing is null && (previous is not null || back is not null);
         var settings = editing?.Settings ?? new ProfileSettings(_language, LauncherInterface.Grid, LauncherInterface.Grid);
@@ -295,6 +296,9 @@ public partial class ProfilesScreen
         // LB / RB and Q / E: the next interface, or the next option of the panel at the left.
         Action<int>? step = null;
 
+        // The button that saves: the one of the last step, or of the only page.
+        Button save = null!;
+
         // ---- 2. Interfaces ----
         Action focusInterfaces = () => { };
         void BuildInterfaces()
@@ -305,7 +309,8 @@ public partial class ProfilesScreen
             facet.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             // With large texts the title takes the room of the line under it, which keeps the usual size.
             float small = Math.Max(1, ui.TextScale / 1.1f);
-            ui.Pin(page, Steps(1), 72, 44, 72, null);
+            if (!onlyInterfaces)
+                ui.Pin(page, Steps(1), 72, 44, 72, null);
             ui.Pin(page, ui.Label(T("Elige tus interfaces", "Choose your interfaces"), 50, 700, line: 64, name: "WizardTitle"), 72, 108, 72, null);
             ui.Pin(page, ui.Label(T("Activa las que quieras usar y prueba cada una con su vista previa real. Siempre podrás cambiar de interfaz desde el menú universal.",
                 "Enable the ones you want and try each with its real preview. You can always switch interface from the universal menu."), 21 / small, 400, ui.Dim, 32 / small, cut: true, name: "WizardSubtitle"),
@@ -394,7 +399,14 @@ public partial class ProfilesScreen
                     focusedInterface = type;
                     PaintInterfaces();
                 };
-                card.Pressed += () => use.GrabFocus();
+                // On its own page, choosing an interface turns it on or off at once; in the steps it goes to its options.
+                card.Pressed += () =>
+                {
+                    if (onlyInterfaces)
+                        Use(!enabledInterfaces.HasFlag(type));
+                    else
+                        use.GrabFocus();
+                };
             }
             void PaintInterfaces()
             {
@@ -424,7 +436,8 @@ public partial class ProfilesScreen
                 var current = cards.First(each => each.Type == focusedInterface).Card;
                 preview.FocusNeighborBottom = preview.GetPathTo(current);
             }
-            use.Toggled += on =>
+            use.Toggled += Use;
+            void Use(bool on)
             {
                 var changed = on ? enabledInterfaces | focusedInterface : enabledInterfaces & ~focusedInterface;
                 // At least one stays; without the one that starts, the first active takes its place.
@@ -438,7 +451,7 @@ public partial class ProfilesScreen
                         startupChoice = Interfaces.First(type => enabledInterfaces.HasFlag(type));
                 }
                 PaintInterfaces();
-            };
+            }
             begin.Pressed += () =>
             {
                 enabledInterfaces |= focusedInterface;
@@ -455,6 +468,13 @@ public partial class ProfilesScreen
             });
             var before = PreviousButton();
             var next = NextButton();
+            if (onlyInterfaces)
+            {
+                before = ui.Back_("WizardPrevious", T("Cancelar", "Cancel"));
+                before.Pressed += () => leave?.Invoke();
+                next = save = ui.Button("WizardSave", T("Guardar", "Save"), "prism-tick", PrismButton.Main, 60, 22, 22, padLeft: 28, padRight: 34);
+                save.Pressed += Save;
+            }
             ui.Pin(page, Footer(before, next), 72, null, 72, 82);
             PaintInterfaces();
             SetFocusRows(next, [use], [begin], [preview], cards.Select(card => card.Card), [before, next]);
@@ -841,7 +861,6 @@ public partial class ProfilesScreen
         }
 
         // ---- 4. Summary ----
-        Button save = null!;
         void BuildDone()
         {
             var page = Page(3);
@@ -982,7 +1001,7 @@ public partial class ProfilesScreen
             // Back goes to the previous step; on the first one it leaves (when there is somewhere to go back to).
             revising &= index < 3;
             step = null;
-            _back = revising ? () => ShowPage(3) : index > 0 ? () => ShowPage(page - 1) : leave;
+            _back = onlyInterfaces ? leave : revising ? () => ShowPage(3) : index > 0 ? () => ShowPage(page - 1) : leave;
             switch (index)
             {
                 case 0: BuildProfile(); break;
@@ -1047,6 +1066,14 @@ public partial class ProfilesScreen
                     }
                     var active = _store.GetActiveProfile()!;
                     _wizardShowPage = null;
+                    // Leaving Settings never goes back to an interface just turned off, but to the startup one.
+                    if (editing is not null && _lastInterfaceType is { } last && !updated.Interfaces.HasFlag(last))
+                    {
+                        _lastInterfaceReturn = () => ShowStartupInterface(_store.GetActiveProfile() ?? active);
+                        _menuReturn = null;
+                        if (_settingsExit is not null)
+                            _settingsExit = (_lastInterfaceReturn, null);
+                    }
                     if (editing is null)
                         ShowStartupInterface(active);
                     else
@@ -1060,7 +1087,7 @@ public partial class ProfilesScreen
             }
         }
 
-        ShowPage(0);
+        ShowPage(onlyInterfaces ? 1 : 0);
     }
 
     private string FpsText(int fps) => fps == 0 ? T("FPS sin límite", "No FPS limit") : $"{fps} FPS";

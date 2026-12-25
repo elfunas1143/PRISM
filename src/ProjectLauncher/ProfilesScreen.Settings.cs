@@ -99,6 +99,24 @@ public partial class ProfilesScreen
             ShowUniversalMenu(current, GetViewport().GuiGetFocusOwner(), path: menuPath);
     }
 
+    /// <summary>
+    /// Leaves Settings for the open interface and its own «Editar interfaz» (in the Panel X, Personalizar): the page of the
+    /// menu it went through has nothing since every interface has a panel of its own (informe del usuario, 2026-12-24).
+    /// </summary>
+    private void EditInterfaceFromSettings(LauncherProfile profile)
+    {
+        var exit = _settingsExit;
+        _settingsExit = null;
+        _settingsReturn = null;
+        _settingsView = null;
+        _menuReturn = null;
+        if (exit is { } saved)
+            saved.Restore();
+        else
+            ReturnToLauncher(profile);
+        FrontInterface()?.EditInterface?.Invoke(null);
+    }
+
     /// <summary>An option of Settings: a row with its icon, its texts and the control that changes it.</summary>
     private sealed partial class SettingsRow : PrismCard
     {
@@ -564,8 +582,8 @@ public partial class ProfilesScreen
                                 SettingsChanged(view, "SettingsStartup");
                             }),
                         new("StartupEnabled", "check", T("Activar o desactivar interfaces", "Enable or disable interfaces"),
-                            (enabled.Count == 1 ? T("1 activa", "1 active") : T($"{enabled.Count} activas", $"{enabled.Count} active")), T("En los ajustes del perfil", "In the profile settings"), SettingsStep.Screen,
-                            _ => ShowEditor(editing: Profile(), previous: Profile()))
+                            (enabled.Count == 1 ? T("1 activa", "1 active") : T($"{enabled.Count} activas", $"{enabled.Count} active")), T("Elige cuáles quieres usar", "Choose which ones to use"), SettingsStep.Screen,
+                            _ => ShowEditor(editing: Profile(), previous: Profile(), onlyInterfaces: true))
                     };
                     // R15: each interface's interactive tutorial, again, over the interface itself.
                     foreach (var tutorial in enabled)
@@ -580,10 +598,10 @@ public partial class ProfilesScreen
                                 EndTutorial(completed: false);
                                 ShowInterface(Profile(), tutorial);
                             }) { Group = T("Tutoriales", "Tutorials") });
-                    if (MenuInterface() is { } type)
+                    if (MenuInterface() is { } type && enabled.Contains(type))
                         list.Add(new("SettingsInterfaceOptions", "options", T($"Opciones de {InterfaceName(type)}", $"{InterfaceName(type)} options"), null,
                             T("Se abren sobre la interfaz", "They open over the interface"),
-                            SettingsStep.Screen, _ => LeaveSettings(Profile(), [("root", "UniversalInterfaceOptions"), ("options", null)])));
+                            SettingsStep.Screen, _ => EditInterfaceFromSettings(Profile())));
                     return list;
                 }),
             new("SettingsDisplay", "monitor", T("Pantalla y accesibilidad", "Display and accessibility"),

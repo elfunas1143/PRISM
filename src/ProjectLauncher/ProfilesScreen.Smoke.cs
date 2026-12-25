@@ -3270,7 +3270,7 @@ public partial class ProfilesScreen
             var profile = _store.GetActiveProfile()!;
             // The panel's own look and its ways between spheres need normal contrast and movement.
             var settings = profile.Settings;
-            _store.UpdateSettings(profile.Id, settings with { Display = new DisplayPreferences(100, false, false, 60) });
+            _store.UpdateSettings(profile.Id, settings with { Interfaces = LauncherInterface.All, Display = new DisplayPreferences(100, false, false, 60) });
             profile = _store.GetActiveProfile()!;
             var game = _library.ListByPlatform("Windows").Single();
             async Task Press(JoyButton button, string page, string message)
@@ -3304,6 +3304,14 @@ public partial class ProfilesScreen
                 await Tap(JoyButton.DpadDown);
                 Require(_panel!.Sounds!.LastCue == PanelCue.BarDown || way == ways.Length - 1, "moving through the bars has its sound");
             }
+
+            // The user's report (2026-12-24): its options in Settings open Personalizar, not an empty page of the menu.
+            OpenSettingsDirectly(profile);
+            await PressSettingsRow("SettingsInterfaces");
+            await PressSettingsRow("SettingsInterfaceOptions");
+            await Until(() => _panel?.PageName == nameof(PanelLook) && _menu is null && !_panel.Trip.On, "the options of the panel in Settings open Personalizar");
+            await Press(back, nameof(PanelMain), "Back from Personalizar returns to the main menu");
+            await Until(() => !_panel!.Trip.On, "the way back ends");
 
             await Tap(LauncherInput.Button(ShortcutAction.Search));
             await Until(() => AllPopups().Any(popup => popup.Name == "GlobalSearch" && popup.Visible), "the search button opens the common search over the panel");
@@ -8828,6 +8836,34 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => _store.GetActiveProfile()!.Settings.StartupInterface != startup, "the startup interface changes in place and is saved");
             SaveProfileSettings(profile.Id, settings => settings with { StartupInterface = startup });
+
+            // The user's report (2026-12-24): the interfaces are chosen on one page of their own, not through the steps of the profile.
+            var hadInterfaces = _store.GetActiveProfile()!.Settings;
+            var turned = Interfaces.First(type => type != hadInterfaces.StartupInterface && type != MenuInterface());
+            async Task TurnInterface(bool save)
+            {
+                await PressSettingsRow("StartupEnabled");
+                await Until(() => FindChildrenIn<Button>(SmokeScreen).Any(button => button.Name == $"WizardCard{turned}"), "the interfaces open on their page");
+                Require(!FindChildrenIn<Control>(SmokeScreen).Any(part => part.Name.ToString() is "WizardProgress" or "WizardNext"), "the page of the interfaces has no steps");
+                FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == $"WizardCard{turned}").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                if (save)
+                {
+                    FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "WizardSave").EmitSignal(BaseButton.SignalName.Pressed);
+                    await Frame();
+                    if (AllPopups().FirstOrDefault(popup => popup.Name == "DisabledResourcesConfirm" && popup.Visible) is { } kept)
+                        FindChildrenIn<Button>(kept).Single(button => button.Text == T("Conservar", "Keep")).EmitSignal(BaseButton.SignalName.Pressed);
+                }
+                else
+                    await Tap((JoyButton)_controls.Back);
+                await Until(() => SettingsShown && GetViewport().GuiGetFocusOwner()?.Name == "StartupEnabled", "the interfaces return to their option in Settings");
+            }
+            await TurnInterface(save: false);
+            Require(_store.GetActiveProfile()!.Settings.Interfaces == hadInterfaces.Interfaces, "Back leaves the interfaces as they were");
+            await TurnInterface(save: true);
+            Require(_store.GetActiveProfile()!.Settings.Interfaces == (hadInterfaces.Interfaces ^ turned), "Confirm on an interface turns it on or off, and Save keeps it");
+            SaveProfileSettings(profile.Id, settings => settings with { Interfaces = hadInterfaces.Interfaces, StartupInterface = hadInterfaces.StartupInterface });
+            RefreshSettingsOptions(_settingsView!);
 
             // 2026-12-18: the image providers are a full screen with the layout of Settings; Back returns to their option.
             SettingsRows("categories").Single(row => row.Name == "SettingsResources").GrabFocus();

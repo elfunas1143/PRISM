@@ -17,6 +17,10 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 ### Recursos
 - Al ver solo las partes de una interfaz, las cuatro muestran toda la caja (portada, contraportada, lomo y disco) y ya no aparecen imágenes que esa interfaz no usa.
 
+### Ajustes
+- «Activar o desactivar interfaces» muestra solo las interfaces, sin pasar por los demás pasos del perfil.
+- Corregido: las opciones de la interfaz, abiertas desde Ajustes, llevaban a un menú vacío.
+
 ## 1.2.0 — 2026-12-24
 
 **PRISM estrena diseño en casi todas sus pantallas, y es más fácil de usar con mando.**
