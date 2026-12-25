@@ -56,6 +56,15 @@ public partial class ProfilesScreen
                 break;
             case "wiimedia":
                 await Screen("musica", deck => new WiiRecords(deck));
+                await Screen("musica-listas", deck => new WiiRecords(deck, lists: true));
+                var album = _database.Music.Albums().MaxBy(item => item.TrackCount)!;
+                WiiRecord Whole() => new("album" + album.Id, album.Title, "", () => _database.Music.Tracks(album.Id), album.Cover ?? album.Cd);
+                _database.Music.SetFavoriteTrack(profile.Id, _database.Music.Tracks(album.Id)[^1].Id, true);
+                await Screen("canciones", deck => new WiiSongs(deck, Whole()));
+                _music.Play([.. _database.Music.Tracks(album.Id).Select(track => track.Id)], 1);
+                await Screen("cola", deck => new WiiSongs(deck, Whole(), queue: true));
+                _music.Stop();
+                await Screen("cancion", deck => new WiiSong(deck, _database.Music.Tracks(album.Id)[^1], () => { }, (T("Quitar de la cola", "Remove from queue"), () => { })));
                 await Screen("videos", deck => new WiiFilms(deck));
                 await Screen("pelicula", deck => new WiiFilm(deck, [(_database.Videos.List(ids["ps2-05"])[0], games.First(game => game.Id == ids["ps2-05"]))], 0), 4);
                 await Screen("colecciones", deck => new WiiCollections(deck));

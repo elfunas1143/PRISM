@@ -29,7 +29,7 @@ public partial class ProfilesScreen
             window.Position = DisplayServer.ScreenGetPosition(window.CurrentScreen);
             window.Size = new Vector2I(1920, 1080);
             // The panel is also captured in other shapes of window: PhysicalGallery.ps1 -Height 1440.
-            if (set.StartsWith("panel", StringComparison.Ordinal) && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_GALLERY_SIZE")?.Split('x') is [var wide, var high])
+            if ((set.StartsWith("panel", StringComparison.Ordinal) || set.StartsWith("wii", StringComparison.Ordinal)) && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_GALLERY_SIZE")?.Split('x') is [var wide, var high])
                 window.Size = new Vector2I(int.Parse(wide), int.Parse(high));
 
             string folder = Directory.GetDirectories(art).Single(path => File.ReadAllText(Path.Combine(path, "title.txt")).Trim() == Ps1GalleryArt);

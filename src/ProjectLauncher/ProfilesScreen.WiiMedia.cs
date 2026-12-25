@@ -40,12 +40,14 @@ public partial class ProfilesScreen
             var library = Deck.Data.Library.ListAll(Deck.ProfileId);
             if (library.Where(game => game.Personal.Favorite).ToArray() is { Length: > 0 } favourites)
                 _shelves.Add(new("favourites", T("Favoritos", "Favourites"), favourites));
-            foreach (var own in Deck.Data.UserCollections.List(Deck.ProfileId))
+            // One that only filters by platform repeats a square the menu already has (instrucción del usuario, 2026-12-25).
+            foreach (var own in Deck.Data.UserCollections.List(Deck.ProfileId).Where(item => item.Filter is not { PlatformsOnly: true }))
                 _shelves.Add(new("own" + own.Id, own.Name, Deck.Data.UserCollections.Games(Deck.ProfileId, own, library)));
             foreach (var platform in games.GroupBy(game => game.Platform).OrderByDescending(group => group.Count()))
                 _shelves.Add(new("platform" + platform.Key, platform.Key, [.. platform]));
         }
 
+        internal IReadOnlyList<string> Names => [.. _shelves!.Select(shelf => shelf.Name)];
         private int Pages => (_shelves!.Count + 1 + 11) / 12;
         public override bool Turn(int step)
         {
@@ -63,7 +65,12 @@ public partial class ProfilesScreen
             return x != 0 && shelf && Turn(x) || base.Move(x, y);
         }
 
-        private void New() => Screen.ShowCollectionEditor(Deck.ProfileId, Canvas, null, _ => Read());
+        private void New() => Screen.ShowCollectionEditor(Deck.ProfileId, Canvas, null, id =>
+        {
+            Read();
+            if (Deck.Data.UserCollections.Get(Deck.ProfileId, id)?.Filter is { PlatformsOnly: true })
+                Deck.Say(T("Creada. Aquí no aparece porque cada plataforma ya tiene su cuadro.", "Created. It is not shown here, as each platform already has its square."));
+        });
 
         public override void Draw(WiiCanvas canvas)
         {
@@ -111,7 +118,7 @@ public partial class ProfilesScreen
             WiiMenu.Bar(canvas, true);
             canvas.Text(720, 634, $"{_page + 1} / {Pages}", 40, Colors.White, WiiAlign.Middle, bold: true);
             canvas.Text(720, 720, T("Menú de colecciones", "Collections Menu"), 38, Colors.White, WiiAlign.Middle);
-            canvas.Round("wii", 130, 694, 138, T("Menú Wii", "Wii Menu"), () => Deck.Close(), face => face.Text(0, 0, "Wii", 40, ink.Contrast ? Colors.White : new Color("8b9099"), WiiAlign.Middle, bold: true), WiiCue.Back);
+            canvas.Round("wii", 130, 694, 138, T("Canales", "Channels"), () => Deck.Close(), face => face.Text(0, 0, "Wii", 40, ink.Contrast ? Colors.White : new Color("8b9099"), WiiAlign.Middle, bold: true), WiiCue.Back);
             canvas.Round("help", 1310, 694, 138, T("Ayuda", "Help"), () => Deck.Say(T("Tus colecciones, los favoritos y cada plataforma. Pulsa una para ver sus canales.", "Your collections, the favourites and each platform. Press one to see its channels.")),
                 face => face.Text(0, 0, "?", 52, ink.Contrast ? Colors.White : new Color("8b9099"), WiiAlign.Middle, bold: true));
             if (_page < Pages - 1)
@@ -125,32 +132,119 @@ public partial class ProfilesScreen
 
     // ---- The music channel ----------------------------------------------------------------------------------------------
 
-    private sealed class WiiRecords : WiiPage
+    /// <summary>Something that can be played as a whole: an album, a playlist or the favourite songs.</summary>
+    private sealed record WiiRecord(string Key, string Title, string About, Func<IReadOnlyList<MusicTrack>> Songs, string? Cover, MusicPlaylist? List = null);
+
+    /// <summary>What the pages of the music share: the bar at the foot, with the song that is playing and its buttons.</summary>
+    private abstract class WiiPlayer(WiiDeck deck) : WiiPage(deck)
     {
-        private sealed record Record(string Key, string Title, string About, Func<IReadOnlyList<long>> Songs, string? Cover, long Game);
+        protected LauncherMusic Player => Screen._music;
+        public override string Music => WiiSounds.Mii;
+        /// <summary>The buttons of the foot, from left to right.</summary>
+        protected abstract string[] Foot { get; }
+        protected abstract void Play();
+
+        private void Seek(int step)
+        {
+            if (Player.Active)
+                Player.Seek(Player.PositionMs + step * 10_000);
+        }
+
+        public override bool Move(int x, int y)
+        {
+            if (x == 0 || Canvas.Selected != "seek" || !Canvas.Lit)
+                return base.Move(x, y);
+            Seek(x);
+            return true;
+        }
+
+        private void Skip(Action how)
+        {
+            if (Player.Active)
+                how();
+            else
+                Deck.Say(T("No hay nada en reproducción.", "Nothing is playing."));
+        }
+
+        protected void DrawPlayer(WiiCanvas canvas, bool playing)
+        {
+            var ink = canvas.Ink;
+            canvas.Foot(610);
+            if (Player.Track is { } track)
+            {
+                string song = string.Join(" — ", new[] { track.Title, Player.Album?.Title ?? "" }.Where(text => text.Length > 0));
+                string time = $"{MusicTime(Player.PositionMs)} / {MusicTime(Player.LengthMs)}";
+                canvas.Text(70, 638, (Player.Loading ? T("Cargando… ", "Loading… ") : "♪ ") + song, 26, ink.Strong, bold: true, max: 1060);
+                canvas.Text(1370, 638, time, 26, ink.Strong, WiiAlign.Right);
+                bool on = canvas.Target("seek", new Rect2(70, 654, 1300, 26), T("Posición", "Position") + ": " + time, () =>
+                {
+                    // The hand goes to where it points; with the controller, confirming pauses.
+                    if (Screen._lastInput == InputKind.Mouse)
+                        Player.Seek((long)(Math.Clamp((canvas.MouseAt.X - 70) / 1300, 0, 1) * Player.LengthMs));
+                    else
+                        Player.Toggle();
+                });
+                float part = Player.LengthMs > 0 ? Math.Clamp(Player.PositionMs / (float)Player.LengthMs, 0, 1) : 0, warm = canvas.Warm("seek", on);
+                canvas.Fill(new Rect2(70, 663 - warm, 1300, 8 + 2 * warm), 4, ink.Contrast ? Colors.White : new Color("9aa0a8"));
+                canvas.Fill(new Rect2(70, 663 - warm, Math.Max(8, 1300 * part), 8 + 2 * warm), 4, ink.Accent);
+                canvas.Dot(70 + 1300 * part, 667, 9 + 6 * warm, Colors.White);
+                canvas.Ring(70 + 1300 * part, 667, 8 + 6 * warm, 4, ink.Accent.Darkened(0.12f));
+            }
+            else
+                canvas.Text(720, 648, T("Nada en reproducción", "Nothing playing"), 27, ink.Soft, WiiAlign.Middle);
+            var repeat = Player.Queue.Repeat;
+            Button("shuffle", 512, 70, "shuffle", Player.Queue.Shuffle ? T("Aleatorio: sí", "Shuffle: on") : T("Aleatorio: no", "Shuffle: off"), () => Player.SetShuffle(!Player.Queue.Shuffle), Player.Queue.Shuffle);
+            Button("previous", 608, 78, "previous", T("Canción anterior", "Previous song"), () => Skip(Player.Previous));
+            Button("play", 720, 98, playing ? "pause" : "play", playing ? T("Pausa", "Pause") : T("Reproducir", "Play"), Play, cue: WiiCue.Big);
+            Button("next", 832, 78, "next", T("Canción siguiente", "Next song"), () => Skip(Player.Next));
+            Button("repeat", 928, 70, repeat == MusicRepeat.One ? "repeat-one" : "repeat", repeat switch
+            {
+                MusicRepeat.Off => T("Repetir: no", "Repeat: off"), MusicRepeat.All => T("Repetir: todo", "Repeat: all"), _ => T("Repetir: una", "Repeat: one")
+            }, () => Player.SetRepeat((MusicRepeat)(((int)repeat + 1) % 3)), repeat != MusicRepeat.Off);
+
+            void Button(string key, float x, float size, string icon, string label, Action press, bool lit = false, WiiCue cue = WiiCue.Select) => canvas.Round(key, x, 736, size, label, press, face =>
+            {
+                float side = size * 0.46f;
+                if (lit)
+                    face.Dot(0, 0, size / 2 - 5, ink.Tint);
+                face.Fit(UniversalIcons.Get(icon, (int)(side * canvas.Pixels * 1.2f)), new Rect2(-side / 2, -side / 2, side, side), ink.Contrast ? Colors.White : lit ? ink.Deep : ink.Strong);
+            }, cue);
+        }
+    }
+
+    private sealed class WiiRecords : WiiPlayer
+    {
         private readonly long _game;
-        private readonly List<Record> _records = [];
+        private List<WiiRecord> _records = [];
         private int _at;
         private float _shown;
-        private bool _opened;
+        private bool _opened, _lists;
+        private string _wanted;
 
-        public WiiRecords(WiiDeck deck, long game = 0, string at = "") : base(deck)
+        public WiiRecords(WiiDeck deck, long game = 0, string at = "", bool lists = false) : base(deck)
         {
-            _game = game;
-            var music = deck.Data.Music;
-            if (deck.Profile is not null)
+            (_game, _lists) = (game, lists);
+            _wanted = at.Length > 0 ? at : deck.PlayingKey is { Length: > 0 } key ? key : Screen._music.Album is { } playing ? "album" + playing.Id : "";
+            if (at.Length == 0 && game == 0 && !lists)
+                _lists = _wanted.StartsWith("list") || _wanted == "favourites";
+            Read();
+        }
+
+        /// <summary>The records of the part shown: the albums, or the playlists of the user with the favourite songs.</summary>
+        private void Read()
+        {
+            var music = Deck.Data.Music;
+            _records = [];
+            if (Deck.Profile is not null && !_lists)
+                _records.AddRange((_game > 0 ? music.GameAlbums(_game) : music.Albums()).OrderBy(album => album.GameTitle ?? album.Title, StringComparer.CurrentCultureIgnoreCase)
+                    .Select(album => new WiiRecord("album" + album.Id, album.Title, Songs(album.TrackCount, album.DurationMs), () => music.Tracks(album.Id), album.Cover ?? album.Cd)));
+            else if (Deck.Profile is not null)
             {
-                var albums = game > 0 ? music.GameAlbums(game) : music.Albums();
-                if (game == 0 && music.FavoriteTracks(deck.ProfileId) is { Count: > 0 } favourites)
-                    _records.Add(new("favourites", T("Favoritas", "Favourites"), Songs(favourites.Count, 0), () => [.. favourites], null, 0));
-                _records.AddRange(albums.OrderBy(album => album.GameTitle ?? album.Title, StringComparer.CurrentCultureIgnoreCase)
-                    .Select(album => new Record("album" + album.Id, album.Title, Songs(album.TrackCount, album.DurationMs), () => [.. music.Tracks(album.Id).Select(track => track.Id)], album.Cover ?? album.Cd, album.Id)));
-                if (game == 0)
-                    _records.AddRange(music.Playlists(deck.ProfileId).Where(list => list.TrackCount > 0).Select(list => new Record("list" + list.Id, list.Name, Songs(list.TrackCount, 0),
-                        () => [.. music.PlaylistTracks(list.Id).Select(track => track.Id)], list.Image, 0)));
+                if (music.FavoriteTracks(Deck.ProfileId) is { Count: > 0 } favourites)
+                    _records.Add(new("favourites", T("Favoritas", "Favourites"), Songs(favourites.Count, 0), () => [.. music.TracksById(music.FavoriteTracks(Deck.ProfileId)).Values.OrderBy(track => track.Title, StringComparer.CurrentCultureIgnoreCase)], null));
+                _records.AddRange(music.Playlists(Deck.ProfileId).Select(list => new WiiRecord("list" + list.Id, list.Name, Songs(list.TrackCount, 0), () => music.PlaylistTracks(list.Id), list.Image, list)));
             }
-            string start = at.Length > 0 ? at : Screen._music.Album is { } playing ? "album" + playing.Id : "";
-            _shown = _at = Math.Max(0, _records.FindIndex(record => record.Key == start));
+            _shown = _at = Math.Max(0, _records.FindIndex(record => record.Key == _wanted));
         }
 
         private string Songs(int count, long length)
@@ -160,20 +254,27 @@ public partial class ProfilesScreen
             return length < 60_000 ? songs : songs + " · " + (time.TotalHours >= 1 ? $"{(int)time.TotalHours} h {time.Minutes} min" : $"{time.Minutes} min");
         }
 
-        public override string HintKey => _at.ToString();
-        public override string Music => WiiSounds.Mii;
+        private WiiRecord? Chosen => _records.ElementAtOrDefault(_at);
+        public override string HintKey => $"{_at}{_lists}";
         public override string? ExtraName => T("Abrir Música", "Open Music");
-        public override string Spoken => _records.Count == 0 ? T("Sin música todavía", "No music yet") : $"{_records[_at].Title}. {Canvas.SelectedLabel}";
+        public override string Spoken => $"{Chosen?.Title ?? T("Sin música todavía", "No music yet")}. {Canvas.SelectedLabel}";
+        protected override string[] Foot => ["menu", "shuffle", "previous", "play", "next", "repeat", "songs", "queue"];
         public override Func<WiiDeck, WiiPage> Again()
         {
-            string kept = _records.Count > 0 ? _records[_at].Key : "";
-            return deck => new WiiRecords(deck, _game, kept) { Origin = Origin };
+            var (kept, lists) = (Chosen?.Key ?? "none", _lists);
+            return deck => new WiiRecords(deck, _game, kept, lists) { Origin = Origin };
         }
 
         public override void Entered()
         {
             if (!_opened)
                 Canvas.Choose("play");
+            else
+            {
+                // A playlist may have changed inside.
+                _wanted = Chosen?.Key ?? "";
+                Read();
+            }
             _opened = true;
         }
 
@@ -200,50 +301,66 @@ public partial class ProfilesScreen
             return true;
         }
 
-        public override bool Move(int x, int y) => x != 0 && Canvas.Selected == "disc" ? Turn(x) : base.Move(x, y);
-
-        private bool Mine => _records.Count > 0 && Screen._music.Active && _playing == _records[_at].Key || Screen._music is { Active: true, Album: { } album } && _records.Count > 0 && _records[_at].Key == "album" + album.Id;
-        private string _playing = "";
-
-        private void Play()
+        public override bool Move(int x, int y)
         {
-            if (_records.Count == 0)
-            {
-                Extra();
-                return;
-            }
-            if (Mine)
-            {
-                Screen._music.Toggle();
-                return;
-            }
-            var songs = _records[_at].Songs();
-            if (songs.Count == 0)
-                return;
-            _playing = _records[_at].Key;
-            Screen._music.Play(songs);
+            if (Canvas.Lit && x != 0 && Canvas.Selected == "disc")
+                return Turn(x);
+            if (Canvas.Lit && x != 0 && Canvas.Selected == "seek")
+                return base.Move(x, y);
+            return Step(x, y, [["part0", "part1", "new"], ["disc"], ["seek"], Foot], row => row[0] == "part0" ? _lists ? "part1" : "part0" : row.Contains("play") ? "play" : null);
         }
 
-        private Texture2D? Cover(Record record) => record.Cover is { } media ? Deck.Picture("cover:" + media, () => Screen.LoadAlbumArt(media)) : null;
+        private bool Mine => Chosen is { } record && Deck.Plays(record.Key);
+
+        protected override void Play()
+        {
+            if (Chosen is not { } record)
+                Extra();
+            else if (Mine)
+                Player.Toggle();
+            else if (!Deck.PlayRecord(record))
+                Deck.Say(T("Todavía no tiene canciones.", "It has no songs yet."));
+        }
+
+        private void Show(bool lists)
+        {
+            if (_lists == lists)
+                return;
+            (_lists, _wanted) = (lists, Deck.PlayingKey);
+            Read();
+        }
+
+        private Texture2D? Cover(WiiRecord record) => record.Cover is { } media ? Deck.Picture("cover:" + media, () => Screen.LoadAlbumArt(media))
+            : record.List is { TrackCount: > 0 } list ? Deck.Picture($"list:{list.Id}:{list.TrackCount}", () => Screen.MusicEntryArt(new MusicEntry(MusicEntryKind.Playlist, $"playlist:{list.Id}", list.Name, "", Playlist: list))) : null;
 
         public override void Draw(WiiCanvas canvas)
         {
             var (ink, full) = (canvas.Ink, canvas.Full);
             canvas.Fill(full, 0, ink.Paper);
-            var curve = new List<Vector2> { new(570, full.Position.Y) };
-            for (int step = 0; step <= 20; step++)
-                curve.Add(new Vector2(570, 0).BezierInterpolate(new(760, 0), new(860, 84), new(1100, 84), step / 20f));
-            curve.AddRange([new(full.End.X, 84), new(full.End.X, full.Position.Y)]);
-            if (full.Position.Y > -1)
-                curve.RemoveAt(0);
-            canvas.Shape([.. curve], ink.Contrast ? new Color("222222") : ink.Head);
-            canvas.Text(1400, 44, T("Canal Música", "Music Channel"), 34, Colors.White, WiiAlign.Right);
-            canvas.Foot(610);
-            if (_records.Count == 0)
+            // The blue wave goes from side to side, whatever the shape of the window.
+            var curve = new List<Vector2> { new(full.End.X, full.Position.Y), new(full.Position.X, full.Position.Y), new(full.Position.X, 14) };
+            for (int step = 0; step <= 24; step++)
+                curve.Add(new Vector2(560, 14).BezierInterpolate(new(760, 14), new(860, 84), new(1100, 84), step / 24f));
+            curve.Add(new(full.End.X, 84));
+            canvas.Shape([.. curve], ink.Contrast ? new Color("222222") : ink.Head, smooth: true);
+            canvas.Text(1400, 42, T("Canal Música", "Music Channel"), 34, Colors.White, WiiAlign.Right);
+            if (_game == 0)
             {
-                WiiArt.Disc(canvas, null, 720, 262, 190, (float)Deck.Clock * 0.4f);
-                canvas.Text(720, 520, T("Sin música todavía", "No music yet"), 46, ink.Strong, WiiAlign.Middle, bold: true);
-                canvas.Text(720, 574, T("Impórtala desde Música.", "Import it from Music."), 28, ink.Soft, WiiAlign.Middle);
+                float x = 70;
+                x += canvas.Choice("part0", x, 38, 58, T("Discos", "Records"), !_lists, () => Show(false)) + 14;
+                x += canvas.Choice("part1", x, 38, 58, "Playlists", _lists, () => Show(true)) + 14;
+                if (_lists)
+                    canvas.Choice("new", x, 38, 58, T("+ Nueva", "+ New"), false, () => Screen.ShowPlaylistName(Deck.ProfileId, canvas, null, id =>
+                    {
+                        _wanted = "list" + id;
+                        Read();
+                    }));
+            }
+            if (Chosen is not { } chosen)
+            {
+                WiiArt.Disc(canvas, null, 720, 262, 170, (float)Deck.Clock * 0.4f);
+                canvas.Text(720, 500, _lists ? T("Sin playlists todavía", "No playlists yet") : T("Sin música todavía", "No music yet"), 46, ink.Strong, WiiAlign.Middle, bold: true);
+                canvas.Text(720, 556, _lists ? T("Crea una con «+ Nueva» y añádele canciones.", "Create one with «+ New» and add songs to it.") : T("Impórtala desde Música.", "Import it from Music."), 28, ink.Soft, WiiAlign.Middle);
             }
             else
             {
@@ -255,28 +372,340 @@ public partial class ProfilesScreen
                     if (_records.Count < 3 && (whole + step < 0 || whole + step >= _records.Count) || Math.Abs(off) > 1.8f)
                         continue;
                     var record = _records[Wrap(whole + step, _records.Count)];
-                    float near = Math.Max(0, 1 - Math.Abs(off)), radius = Mathf.Lerp(123, 198, near), x = 720 + off * 440;
-                    bool playing = Screen._music.Playing && (record.Key == _playing || Screen._music.Album is { } on && record.Key == "album" + on.Id);
+                    float near = Math.Max(0, 1 - Math.Abs(off)), radius = Mathf.Lerp(123, 190, near), x = 720 + off * 440;
                     float seen = Math.Clamp(2.2f - Math.Abs(off) * 1.2f, 0, 1);
                     using var _ = canvas.Group(alpha: seen);
-                    canvas.Shadow(new Rect2(x - radius, 270 - radius, radius * 2, radius * 2), radius, 14, 0.25f);
-                    WiiArt.Disc(canvas, Cover(record), x, 270, radius, playing && !Deck.Still ? (float)Deck.Clock * 0.9f : 0, Color.FromHsv(Math.Abs(record.Key.GetHashCode() % 360) / 360f, 0.45f, 0.75f));
+                    canvas.Shadow(new Rect2(x - radius, 282 - radius, radius * 2, radius * 2), radius, 14, 0.25f);
+                    WiiArt.Disc(canvas, Cover(record), x, 282, radius, Player.Playing && Deck.Plays(record.Key) && !Deck.Still ? (float)Deck.Clock * 0.9f : 0, Color.FromHsv(Math.Abs(record.Key.GetHashCode() % 360) / 360f, 0.45f, 0.75f));
                 }
-                var chosen = _records[_at];
-                float warm = canvas.Warm("disc", canvas.Target("disc", new Rect2(522, 72, 396, 396), chosen.Title, Play));
+                float warm = canvas.Warm("disc", canvas.Target("disc", new Rect2(530, 92, 380, 380), $"{chosen.Title}. {T("Ver sus canciones", "See its songs")}", () => Open(chosen, "disc"), WiiCue.Open));
                 if (warm > 0)
-                    canvas.Ring(720, 270, 204, 6, ink.Accent with { A = warm });
-                canvas.Text(720, 526, chosen.Title, 46, ink.Strong, WiiAlign.Middle, bold: true, max: 1100);
-                string about = Mine && Screen._music.Track is { } track ? $"♪ {track.Title} · {MusicTime(Screen._music.PositionMs)}" : chosen.About;
-                canvas.Text(720, 580, about, 30, ink.Soft, WiiAlign.Middle, max: 1100);
+                    canvas.Ring(720, 282, 196, 6, ink.Accent with { A = warm });
+                canvas.Text(720, 522, chosen.Title, 44, ink.Strong, WiiAlign.Middle, bold: true, max: 1100);
+                canvas.Text(720, 574, chosen.About, 29, ink.Soft, WiiAlign.Middle, max: 1100);
                 if (_records.Count > 1)
                 {
-                    canvas.Arrow("previous", false, 72, 220, T("Disco anterior", "Previous record"), () => Turn(-1), Deck.Clock);
-                    canvas.Arrow("next", true, 1328, 220, T("Disco siguiente", "Next record"), () => Turn(1), Deck.Clock);
+                    canvas.Arrow("before", false, 72, 232, T("Disco anterior", "Previous record"), () => Turn(-1), Deck.Clock);
+                    canvas.Arrow("after", true, 1328, 232, T("Disco siguiente", "Next record"), () => Turn(1), Deck.Clock);
                 }
             }
-            canvas.Pill("menu", 250, 652, 430, 110, _game > 0 ? T("Volver", "Back") : T("Menú Wii", "Wii Menu"), 42, () => Deck.Close(_game > 0 ? 1 : 9), WiiCue.Back);
-            canvas.Pill("play", 760, 652, 430, 110, _records.Count == 0 ? T("Abrir Música", "Open Music") : Mine && Screen._music.Playing ? T("Pausa", "Pause") : T("Reproducir", "Play"), 42, Play, WiiCue.Big);
+            DrawPlayer(canvas, Mine && Player.Playing);
+            canvas.Pill("menu", 70, 700, 290, 72, _game > 0 ? T("Volver", "Back") : T("Canales", "Channels"), 32, () => Deck.Close(_game > 0 ? 1 : 9), WiiCue.Back);
+            canvas.Pill("songs", 1000, 700, 212, 72, T("Canciones", "Songs"), 30, () => { if (Chosen is { } record) Open(record, "songs"); else Extra(); }, WiiCue.Open);
+            canvas.Pill("queue", 1228, 700, 142, 72, T("Cola", "Queue"), 30, () => Deck.Open(new WiiSongs(Deck, Chosen, queue: true) { Origin = "queue" }), WiiCue.Open);
+        }
+
+        private void Open(WiiRecord record, string from) => Deck.Open(new WiiSongs(Deck, record) { Origin = from });
+    }
+
+    /// <summary>The songs of a record and, in the other tab, the ones that are waiting to play.</summary>
+    private sealed class WiiSongs(WiiDeck deck, WiiRecord? record, bool queue = false, int at = -1) : WiiPlayer(deck)
+    {
+        private const int Rows = 8;
+        private const float Tall = 60, Top = 112, Left = 440;
+        private bool _queue = queue || record is null, _opened;
+        private int _at = Math.Max(0, at), _first;
+        private IReadOnlyList<MusicTrack>? _songs;
+        private IReadOnlySet<long> _liked = new HashSet<long>();
+        private (long?, int, int, bool, int) _read;
+        private int _changes;
+
+        private IReadOnlyList<MusicTrack> Songs
+        {
+            get
+            {
+                var queue = Player.Queue;
+                var now = _queue ? (queue.CurrentTrack, queue.Tracks.Count, queue.Current, queue.Shuffle, _changes) : (null, 0, 0, false, _changes);
+                if (_songs is not null && now == _read)
+                    return _songs;
+                _read = now;
+                _liked = Deck.Data.Music.FavoriteTracks(Deck.ProfileId);
+                if (_queue)
+                {
+                    // In the order they will be heard, from the one playing.
+                    var ahead = queue.Upcoming;
+                    var known = Deck.Data.Music.TracksById(ahead);
+                    _songs = [.. ahead.Select(id => known.GetValueOrDefault(id) ?? new MusicTrack(id, 0, "?", "", 0, 0, 0, ""))];
+                }
+                else
+                    _songs = record!.Songs();
+                _at = Math.Clamp(_at, 0, Math.Max(0, _songs.Count - 1));
+                return _songs;
+            }
+        }
+
+        public override string HintKey => $"{_queue}{_at}{_changes}";
+        public override string? ExtraName => Songs.Count > 0 ? T("Opciones de la canción", "Song options") : null;
+        public override string Spoken => (Canvas.Selected.StartsWith("song") || Canvas.Selected == "more") && _at < Songs.Count ? $"{Songs[_at].Title}. {(Canvas.Selected == "more" ? Canvas.SelectedLabel : Songs[_at].Artist)}" : Canvas.SelectedLabel;
+        protected override string[] Foot => ["back", "shuffle", "previous", "play", "next", "repeat", "volume"];
+        public override Func<WiiDeck, WiiPage> Again()
+        {
+            var (queue, at, origin) = (_queue, _at, Origin);
+            return deck => new WiiSongs(deck, record, queue, at) { Origin = origin };
+        }
+
+        public override void Entered()
+        {
+            _changes++;
+            if (!_opened)
+            {
+                if (at < 0 && !_queue && Player.Track is { } playing)
+                    _at = Math.Max(0, Songs.ToList().FindIndex(song => song.Id == playing.Id));
+                ToList();
+            }
+            _opened = true;
+        }
+
+        private void ToList() => Canvas.Choose(Songs.Count > 0 ? "song" + _at : "back");
+
+        private void Show(bool queue)
+        {
+            if (_queue == queue || record is null)
+                return;
+            (_queue, _songs, _at, _first) = (queue, null, 0, 0);
+        }
+
+        public override bool Turn(int step)
+        {
+            if (record is null || _queue == step > 0)
+                return false;
+            Show(step > 0);
+            ToList();
+            return true;
+        }
+
+        public override bool Scroll(int step)
+        {
+            _first = Math.Clamp(_first + step * 2, 0, Math.Max(0, Songs.Count - Rows));
+            _at = Math.Clamp(_at, _first, _first + Rows - 1);
+            return false;
+        }
+
+        public override bool Extra()
+        {
+            if (_at < Songs.Count)
+                Options();
+            return true;
+        }
+
+        public override bool Move(int x, int y)
+        {
+            string key = Canvas.Selected;
+            if (!Canvas.Lit || x != 0 && key is "seek")
+                return base.Move(x, y);
+            if (x != 0 && key == "volume")
+            {
+                int before = Player.Volume;
+                Player.SetVolume(before + x * 5);
+                return Player.Volume != before;
+            }
+            bool song = key.StartsWith("song");
+            if (song || key == "more")
+            {
+                if (y != 0 && _at + y >= 0 && _at + y < Songs.Count)
+                {
+                    _at += y;
+                    Canvas.Choose(song ? "song" + _at : "more");
+                    return true;
+                }
+                if (x != 0)
+                    return Go(song ? x > 0 ? "more" : "all" : x < 0 ? "song" + _at : "");
+                return Go(y < 0 ? record is null ? "" : _queue ? "tab1" : "tab0" : Player.Active ? "seek" : "play");
+            }
+            string[] side = ["all", "add", "rename", "delete"];
+            if (side.Contains(key) && x != 0)
+                return x > 0 && Go("song" + _at);
+            if (key == "seek" && y < 0 || y > 0 && key.StartsWith("tab") || y < 0 && Foot.Contains(key) && !Player.Active)
+                return Go(Songs.Count > 0 ? "song" + _at : "all");
+            return Step(x, y, [["tab0", "tab1"], .. side.Select(item => new[] { item }), ["seek"], Foot], row => row.Contains("play") ? "play" : row[0] == "tab0" && _queue ? "tab1" : null);
+
+            bool Go(string to)
+            {
+                if (!Canvas.Keys.Contains(to))
+                    return false;
+                Canvas.Choose(to);
+                return true;
+            }
+        }
+
+        private void Press(int index)
+        {
+            _at = index;
+            if (!_queue)
+                Deck.PlayRecord(record!, index);
+            else if (index > 0)
+            {
+                Player.JumpAhead(index);
+                _at = 0;
+                ToList();
+            }
+            else
+                Player.Toggle();
+        }
+
+        protected override void Play()
+        {
+            if (Player.Active)
+                Player.Toggle();
+            else if (_queue)
+                Player.Resume();
+            else if (record is not null)
+                Deck.PlayRecord(record);
+        }
+
+        private void Options()
+        {
+            int index = _at;
+            var song = Songs[index];
+            Deck.Open(new WiiSong(Deck, song, () => Press(index), _queue ? index == 0 ? null : (T("Quitar de la cola", "Remove from queue"), () => Player.RemoveAhead(index))
+                : record?.List is { } list ? (T("Quitar de la playlist", "Remove from playlist"), () => Deck.Data.Music.RemoveFromPlaylist(list.Id, index)) : null) { Origin = "song" + index });
+        }
+
+        private void ToPlaylist() => Screen.ShowAddToPlaylist(Deck.ProfileId, Canvas, [.. Songs.Select(song => song.Id)], () =>
+        {
+            _changes++;
+            Deck.Say(T("Añadidas a la playlist.", "Added to the playlist."));
+        });
+
+        public override void Draw(WiiCanvas canvas)
+        {
+            var ink = canvas.Ink;
+            var songs = Songs;
+            if (canvas.Selected.StartsWith("song") && int.TryParse(canvas.Selected[4..], out int pointed) && pointed < songs.Count)
+                _at = pointed;
+            _first = Math.Clamp(Math.Clamp(_first, _at - Rows + 1, Math.Max(0, _at)), 0, Math.Max(0, songs.Count - Rows));
+            WiiSheet(canvas, _queue ? T("Cola de reproducción", "Play queue") : record!.Title, foot: 610);
+            if (record is not null)
+            {
+                float wide = WiiCanvas.Width(T("Canciones", "Songs"), 27, true) + 60, other = WiiCanvas.Width(T("Cola", "Queue"), 27, true) + 60;
+                canvas.Choice("tab0", 1370 - other - 14 - wide, 16, 60, T("Canciones", "Songs"), !_queue, () => Show(false));
+                canvas.Choice("tab1", 1370 - other, 16, 60, T("Cola", "Queue"), _queue, () => Show(true));
+            }
+
+            // At the left, the record with what can be done to all of it.
+            var playing = Player.Album;
+            string? cover = _queue ? playing?.Cover ?? playing?.Cd : record!.Cover;
+            var art = cover is null ? null : Deck.Picture("cover:" + cover, () => Screen.LoadAlbumArt(cover));
+            WiiArt.Disc(canvas, art, 235, 212, 92, Player.Playing && (_queue || Deck.Plays(record!.Key)) && !Deck.Still ? (float)Deck.Clock * 0.9f : 0);
+            canvas.Text(235, 330, songs.Count == 1 ? T("1 canción", "1 song") : T($"{songs.Count} canciones", $"{songs.Count} songs"), 27, ink.Soft, WiiAlign.Middle, max: 330);
+            float y = 356;
+            if (songs.Count > 0 && _queue)
+                Side("all", T("Vaciar la cola", "Clear the queue"), () =>
+                {
+                    Player.Stop();
+                    Player.Queue.Clear();
+                    _changes++;
+                    canvas.Choose("back");
+                });
+            else if (songs.Count > 0)
+                Side("all", T("Añadir a la cola", "Add to the queue"), () =>
+                {
+                    Player.Enqueue(songs.Select(song => song.Id));
+                    Deck.Say(T("Añadidas a la cola.", "Added to the queue."));
+                });
+            if (songs.Count > 0)
+                Side("add", _queue ? T("Guardar en playlist", "Save to a playlist") : T("Añadir a playlist", "Add to a playlist"), ToPlaylist);
+            if (!_queue && record?.List is { } list)
+            {
+                Side("rename", T("Cambiar nombre", "Rename"), () => Screen.ShowPlaylistName(Deck.ProfileId, canvas, list, _ => Deck.Close()));
+                Side("delete", T("Eliminar playlist", "Delete playlist"), () => Screen.ConfirmMusic(canvas, "WiiPlaylistDelete", T($"¿Eliminar la playlist «{list.Name}»?", $"Delete the playlist \"{list.Name}\"?"), () =>
+                {
+                    Deck.Data.Music.DeletePlaylist(Deck.ProfileId, list.Id);
+                    Deck.Close();
+                }));
+            }
+
+            if (songs.Count == 0)
+                canvas.Text(905, 340, _queue ? T("La cola está vacía.", "The queue is empty.") : T("Todavía no tiene canciones.", "It has no songs yet."), 32, ink.Soft, WiiAlign.Middle);
+            for (int row = 0; row < Math.Min(Rows, songs.Count - _first); row++)
+            {
+                int index = _first + row;
+                var song = songs[index];
+                var area = new Rect2(Left, Top + row * Tall, 920, Tall - 6);
+                bool now = _queue ? index == 0 && Player.Active : Player.Track?.Id == song.Id;
+                string key = "song" + index;
+                bool on = canvas.Target(key, area, $"{song.Title}. {song.Artist}", () => Press(index), WiiCue.Big);
+                float warm = canvas.Warm(key, on || index == _at && canvas.Lit && canvas.Selected == "more");
+                canvas.Fill(area, 12, ink.Contrast ? Colors.Black : now ? ink.Tint : new Color(1, 1, 1, 0.75f));
+                canvas.Edge(area.Grow(-1.5f), 11, 2 + 3 * warm, warm > 0.05f ? ink.Accent : ink.Contrast ? Colors.White : new Color("d3d6da"));
+                float middle = area.GetCenter().Y;
+                canvas.Text(area.Position.X + 40, middle, now ? "♪" : (_queue ? index : index + 1).ToString(), 26, now ? ink.Deep : ink.Soft, WiiAlign.Middle, bold: now);
+                bool liked = _liked.Contains(song.Id);
+                canvas.Text(area.Position.X + 78, middle, song.Title, 28, ink.Strong, bold: now, max: liked ? 610 : 650);
+                if (liked)
+                    canvas.Text(area.Position.X + 716, middle, "★", 26, ink.Deep, WiiAlign.Middle);
+                if (song.DurationMs > 0)
+                    canvas.Text(area.End.X - 92, middle, MusicTime(song.DurationMs), 26, ink.Soft, WiiAlign.Right);
+                if (index != _at)
+                    continue;
+                var spot = new Rect2(area.End.X - 74, area.Position.Y + 5, 66, area.Size.Y - 10);
+                float light = canvas.Warm("more", canvas.Target("more", spot, T("Opciones de la canción", "Song options"), Options, WiiCue.Open));
+                canvas.Fill(spot, 10, ink.Contrast ? Colors.Black : Colors.White);
+                canvas.Edge(spot.Grow(-1.5f), 9, 2 + 3 * light, light > 0.05f ? ink.Accent : ink.Edge);
+                foreach (int dot in new[] { -1, 0, 1 })
+                    canvas.Dot(spot.GetCenter().X + dot * 14, middle, 4, ink.Strong);
+            }
+            if (songs.Count > Rows)
+            {
+                // Where the list is.
+                float all = Rows * Tall - 6, size = Math.Max(40, all * Rows / songs.Count);
+                canvas.Fill(new Rect2(1378, Top, 8, all), 4, ink.Contrast ? Colors.DimGray : new Color("d3d6da"));
+                canvas.Fill(new Rect2(1378, Top + (all - size) * _first / (songs.Count - Rows), 8, size), 4, ink.Accent);
+            }
+            DrawPlayer(canvas, Player.Playing);
+            canvas.Pill("back", 70, 700, 290, 72, T("Volver", "Back"), 32, () => Deck.Close(), WiiCue.Back);
+            canvas.SliderRow("volume", new Rect2(1000, 700, 370, 72), "Vol.", Player.Volume.ToString(), Player.Volume / 100f, 0, value => Player.SetVolume((int)MathF.Round(value * 100)));
+
+            void Side(string key, string text, Action press)
+            {
+                canvas.Pill(key, 75, y, 320, 50, text, 25, press);
+                y += 63;
+            }
+        }
+    }
+
+    /// <summary>What can be done with one song.</summary>
+    private sealed class WiiSong(WiiDeck deck, MusicTrack song, Action play, (string Name, Action Press)? remove) : WiiPage(deck)
+    {
+        private bool _liked = deck.Data.Music.FavoriteTracks(deck.ProfileId).Contains(song.Id);
+        public override bool Night => true;
+        public override string Music => WiiSounds.Mii;
+        public override string Spoken => $"{song.Title}. {Canvas.SelectedLabel}";
+        public override string HintKey => _liked.ToString();
+        // Its place in the list may have changed: another screen returns to the song only to play it or keep it.
+        public override Func<WiiDeck, WiiPage> Again() => deck => new WiiSong(deck, song, () => deck.Screen._music.Play([song.Id]), null) { Origin = Origin };
+        public override void Entered() => Canvas.Choose("play");
+
+        private void Done(string text, Action what)
+        {
+            what();
+            Deck.Say(text);
+            Deck.Close();
+        }
+
+        public override void Draw(WiiCanvas canvas)
+        {
+            var ink = canvas.Ink;
+            canvas.Stripes(true, black: true);
+            var sheet = new Rect2(220, 96, 1000, 618);
+            canvas.Fill(sheet, 18, ink.Paper);
+            if (ink.Contrast)
+                canvas.Edge(sheet, 18, 3, Colors.White);
+            canvas.Text(720, 160, song.Title, 42, ink.Strong, WiiAlign.Middle, bold: true, max: 900);
+            canvas.Text(720, 212, string.Join(" · ", new[] { song.Artist, song.DurationMs > 0 ? MusicTime(song.DurationMs) : "" }.Where(text => text.Length > 0)), 28, ink.Soft, WiiAlign.Middle, max: 900);
+            List<(string Key, string Text, Action Press)> cards =
+            [
+                ("play", T("Reproducir", "Play"), () => { play(); Deck.Close(); }),
+                ("next", T("Reproducir después", "Play next"), () => Done(T("Sonará a continuación.", "It will play next."), () => Screen._music.PlayNext(song.Id))),
+                ("add", T("Añadir a la cola", "Add to the queue"), () => Done(T("Añadida a la cola.", "Added to the queue."), () => Screen._music.Enqueue([song.Id]))),
+                ("list", T("Añadir a una playlist", "Add to a playlist"), () => Screen.ShowAddToPlaylist(Deck.ProfileId, canvas, [song.Id], () => Deck.Say(T("Añadida a la playlist.", "Added to the playlist.")))),
+                ("like", _liked ? T("Favorita ★", "Favourite ★") : T("Marcar favorita", "Mark as favourite"), () => Deck.Data.Music.SetFavoriteTrack(Deck.ProfileId, song.Id, _liked = !_liked))
+            ];
+            if (remove is { } gone)
+                cards.Add(("remove", gone.Name, () => { gone.Press(); Deck.Close(); }));
+            for (int index = 0; index < cards.Count; index++)
+                canvas.Card(cards[index].Key, 280 + index % 2 * 450, 262 + index / 2 * 108, 430, 90, cards[index].Text, 30, cards[index].Press, on: cards[index].Key == "like" && _liked);
+            canvas.Pill("back", 570, 608, 300, 78, T("Volver", "Back"), 34, () => Deck.Close(), WiiCue.Back);
         }
     }
 
@@ -359,7 +788,7 @@ public partial class ProfilesScreen
                     canvas.Edge(paper.Grow(-2), 3, 3 + 4 * warm, ink.Accent with { A = ink.Contrast ? 1 : warm });
             }
             canvas.Foot(650);
-            canvas.Pill("menu", 250, 682, 430, 96, T("Menú Wii", "Wii Menu"), 38, () => Deck.Close(9), WiiCue.Back);
+            canvas.Pill("menu", 250, 682, 430, 96, T("Canales", "Channels"), 38, () => Deck.Close(9), WiiCue.Back);
             canvas.Pill("play", 760, 682, 430, 96, T("Reproducir", "Play"), 38, () => { if (_videos.Count > 0) Play(_page * 6); }, WiiCue.Big);
             if (_page < Pages - 1)
                 canvas.Arrow("next", true, 1372, 300, T("Página siguiente", "Next page"), () => Turn(1), Deck.Clock);
@@ -677,7 +1106,7 @@ public partial class ProfilesScreen
                 Show(View.Month, "d" + _day.Day);
             }, WiiArt.Calendar);
             canvas.Round("write", 262, 716, 112, T("Nueva nota", "New note"), Write, WiiArt.Pen);
-            canvas.Round("wii", 1320, 716, 112, T("Menú Wii", "Wii Menu"), () => Deck.Close(), face => face.Text(0, 0, "Wii", 34, ink.Contrast ? Colors.White : new Color("8b9099"), WiiAlign.Middle, bold: true), WiiCue.Back);
+            canvas.Round("wii", 1320, 716, 112, T("Canales", "Channels"), () => Deck.Close(), face => face.Text(0, 0, "Wii", 34, ink.Contrast ? Colors.White : new Color("8b9099"), WiiAlign.Middle, bold: true), WiiCue.Back);
             canvas.Arrow("previous", false, 30, 290, T("Día anterior", "Previous day"), () => Turn(-1), Deck.Clock);
             if (_day < Today)
                 canvas.Arrow("next", true, 1346, 290, T("Día siguiente", "Next day"), () => Turn(1), Deck.Clock);
@@ -827,7 +1256,7 @@ public partial class ProfilesScreen
 
         public override void Draw(WiiCanvas canvas)
         {
-            WiiBlack(canvas, T("Opciones de Wii", "Wii Options"));
+            WiiBlack(canvas, T("Opciones de Canales", "Channels Options"));
             Big("library", 190, T("Biblioteca de juegos", "Game library"), () => Screen.ShowLibrary(Deck.Profile!, returnTo: Deck.Return()), () =>
             {
                 for (int index = 0; index < 4; index++)

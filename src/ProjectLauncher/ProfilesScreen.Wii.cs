@@ -103,7 +103,7 @@ public partial class ProfilesScreen
             Look = profile is null || preview ? WiiPreferences.Default : Data.Wii.GetPreferences(profile.Id);
             _stage = new Control { Name = "WiiFaces", Visible = false };
             root.AddChild(_stage);
-            Canvas = new WiiCanvas { Name = "WiiNavigation", AccessibilityName = T("Menú Wii", "Wii Menu"), TextSize = Math.Min(1.3f, display.TextPercent / 100f) };
+            Canvas = new WiiCanvas { Name = "WiiNavigation", AccessibilityName = T("Canales", "Channels"), TextSize = Math.Min(1.3f, display.TextPercent / 100f) };
             root.AddChild(Canvas);
             Canvas.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             _dark = new ColorRect { Name = "WiiLaunchFade", Color = Colors.Transparent, MouseFilter = MouseFilterEnum.Ignore };
@@ -157,7 +157,12 @@ public partial class ProfilesScreen
 
             Canvas.Paint = Draw;
             Canvas.GuiInput += Input;
-            Canvas.Wheel = step => Turn(step);
+            Canvas.Wheel = step =>
+            {
+                if (Page.Scroll(step))
+                    Sounds?.Play(WiiCue.Page);
+                Redraw();
+            };
             Canvas.Pressed = cue => Sounds?.Play(cue);
             Canvas.Drag = (key, at, hold) =>
             {
@@ -235,6 +240,7 @@ public partial class ProfilesScreen
         {
             _held = -1;
             Canvas.Sliders.Clear();
+            Canvas.Forget();
             Canvas.AccessibilityDescription = "";
             Screen.RefreshInputHints();
         }
@@ -303,8 +309,25 @@ public partial class ProfilesScreen
         /// <summary>The music shortcut opens the channel of the music.</summary>
         public void OpenPlayer()
         {
-            if (Page is not WiiRecords)
+            if (Page is not WiiPlayer)
                 Open(new WiiRecords(this));
+        }
+
+        private string _record = "";
+        private IReadOnlySet<long> _recordSongs = new HashSet<long>();
+
+        /// <summary>The record or playlist that is playing, while the song is one of its own.</summary>
+        public string PlayingKey => Screen._music.Track is not { } track ? "" : _recordSongs.Contains(track.Id) ? _record : "album" + track.AlbumId;
+        public bool Plays(string key) => PlayingKey == key;
+
+        public bool PlayRecord(WiiRecord record, int start = 0)
+        {
+            long[] songs = [.. record.Songs().Select(song => song.Id)];
+            if (songs.Length == 0)
+                return false;
+            (_record, _recordSongs) = (record.Key, songs.ToHashSet());
+            Screen._music.Play(songs, Math.Clamp(start, 0, songs.Length - 1));
+            return true;
         }
 
         public void Say(string text)
@@ -614,18 +637,49 @@ public partial class ProfilesScreen
             // On a slider, left and right change it.
             if (x != 0 && Canvas.Sliders.TryGetValue(Canvas.Selected, out var slider) && Slide(Canvas.Selected, x) is { } value)
             {
+                // At its end there is nothing to hear.
+                bool more = value is > 0 and < 1 || Math.Abs(Slide(Canvas.Selected, 0)!.Value - Math.Clamp(value, 0, 1)) > 0.001f;
                 slider.Set(Math.Clamp(value, 0, 1));
-                return true;
+                return more;
             }
             return Canvas.Go(x, y);
+        }
+
+        /// <summary>
+        /// Goes over the page by its rows: left and right stay in the row and up and down go to the next one that is there, to
+        /// what it prefers or else to what is nearest.
+        /// </summary>
+        protected bool Step(int x, int y, string[][] rows, Func<string[], string?>? prefer = null)
+        {
+            var there = Canvas.Keys.ToHashSet();
+            rows = [.. rows.Select(row => row.Where(there.Contains).ToArray()).Where(row => row.Length > 0)];
+            int at = Array.FindIndex(rows, row => row.Contains(Canvas.Selected));
+            if (at < 0 || !Canvas.Lit)
+                return Canvas.Go(x, y);
+            if (x != 0)
+            {
+                int next = Array.IndexOf(rows[at], Canvas.Selected) + x;
+                if (next < 0 || next >= rows[at].Length)
+                    return false;
+                Canvas.Choose(rows[at][next]);
+                return true;
+            }
+            if (at + y < 0 || at + y >= rows.Length)
+                return false;
+            var row = rows[at + y];
+            float middle = Canvas.MiddleOf(Canvas.Selected).X;
+            Canvas.Choose(prefer?.Invoke(row) is { } wanted && row.Contains(wanted) ? wanted : row.MinBy(key => Math.Abs(Canvas.MiddleOf(key).X - middle))!);
+            return true;
         }
         protected virtual float? Slide(string key, int step) => null;
         public virtual void Accept() => Canvas.Press();
         /// <summary>The page has its own use for Back even at the bottom of the way.</summary>
         public virtual bool Backs => false;
         public virtual bool Back() => false;
-        /// <summary>The wheel and the shoulders: the next page or the one before.</summary>
+        /// <summary>The shoulders: the next page or the one before.</summary>
         public virtual bool Turn(int step) => false;
+        /// <summary>The wheel, that turns the page unless there is a list to go over.</summary>
+        public virtual bool Scroll(int step) => Turn(step);
         public virtual void Drag(string key, Vector2 at, WiiHold hold) { }
         /// <summary>Confirm waits here until it is known whether it is held.</summary>
         public virtual bool Holds => false;
@@ -870,7 +924,7 @@ public partial class ProfilesScreen
                 WiiArt.Clock(canvas, look.Clock24, Deck.Clock, Deck.Still);
                 canvas.Text(720, 724, Deck.Day(DateTime.Now), 46, ink.OnBar, WiiAlign.Middle, bold: true);
             }
-            canvas.Round("wii", 130, 694, 138, _collection is null ? T("Opciones de Wii", "Wii Options") : T("Volver a las colecciones", "Back to the collections"),
+            canvas.Round("wii", 130, 694, 138, _collection is null ? T("Opciones de Canales", "Channels Options") : T("Volver a las colecciones", "Back to the collections"),
                 _collection is null ? () => Deck.Open(new WiiOptions(Deck) { Origin = "wii" }) : Deck.Back, face => face.Text(0, 0, "Wii", 40, ink.Contrast ? Colors.White : new Color("8b9099"), WiiAlign.Middle, bold: true));
             if (_collection is null)
             {
@@ -1058,7 +1112,7 @@ public partial class ProfilesScreen
             var stage = new Rect2(full.Position.X, full.Position.Y, full.Size.X, 612 - full.Position.Y);
             WiiArt.Banner(Deck, canvas, tile, stage, _since);
             canvas.Foot(610);
-            canvas.Pill("menu", 250, 652, 430, 110, T("Menú Wii", "Wii Menu"), 42, () => { if (!Back()) Deck.Close(Deck.Page == this ? 1 : 0); }, WiiCue.Close);
+            canvas.Pill("menu", 250, 652, 430, 110, T("Canales", "Channels"), 42, () => { if (!Back()) Deck.Close(Deck.Page == this ? 1 : 0); }, WiiCue.Close);
             canvas.Pill("start", 760, 652, 430, 110, T("Comenzar", "Start"), 42, Start, WiiCue.Big);
             if (Game is not null)
                 canvas.Round("options", 1330, 707, 84, T("Opciones del juego", "Game options"), () => Extra(), face =>

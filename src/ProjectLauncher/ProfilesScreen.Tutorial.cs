@@ -183,7 +183,7 @@ public partial class ProfilesScreen
                 LauncherInterface.Shelf => T("Conoce el Librero", "Meet the Shelf"),
                 LauncherInterface.Xmb => T("Conoce la XMB", "Meet the XMB"),
                 LauncherInterface.Panel => T("Conoce el Panel X", "Meet the Dashboard X"),
-                LauncherInterface.Wii => T("Conoce el Menú Wii", "Meet the Wii Menu"),
+                LauncherInterface.Wii => T("Conoce Canales", "Meet Channels"),
                 _ => T("Conoce la Cuadrícula", "Meet the Grid")
             }, 42, 700, line: 54, wrap: true, align: HorizontalAlignment.Center, name: "TutorialTitle");
             column.AddChild(run.Heading);

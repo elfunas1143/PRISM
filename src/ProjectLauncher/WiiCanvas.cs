@@ -81,6 +81,13 @@ public partial class WiiCanvas : Control
     public Action<int>? Wheel { get; set; }
     public Action<string, Vector2, WiiHold>? Drag { get; set; }
     public IEnumerable<string> Keys => _last.Select(spot => spot.Key);
+    /// <summary>Another page is about to be drawn: nothing of the one before can be pressed any more.</summary>
+    public void Forget()
+    {
+        _last.Clear();
+        QueueRedraw();
+    }
+    public Vector2 MiddleOf(string key) => _last.Find(spot => spot.Key == key)?.Middle ?? Vector2.Zero;
 
     public WiiCanvas()
     {
@@ -565,6 +572,35 @@ public partial class WiiCanvas : Control
         Dot(x + width * value, y, 13 + 5 * warm, Colors.White);
         Ring(x + width * value, y, 12 + 5 * warm, 5, Ink.Accent.Darkened(0.12f));
         Sliders[key] = (x, width, set);
+    }
+
+    /// <summary>
+    /// A slider as wide as its row, with its name and its value: it is seen from afar when it is chosen, and its arrows say
+    /// that left and right change it.
+    /// </summary>
+    public void SliderRow(string key, Rect2 area, string text, string shown, float value, float names, Action<float> set)
+    {
+        float warm = Warm(key, Target(key, area, $"{text}: {shown}", null, drag: true)), round = area.Size.Y / 2, y = area.GetCenter().Y;
+        Fill(area, round, Ink.Contrast ? Colors.Black : Colors.White.Lerp(Ink.Tint, warm * 0.6f));
+        Edge(area.Grow(-1.5f + warm), round, 3 + 3 * warm, warm > 0.05f ? Ink.Accent : Ink.Contrast ? Colors.White : new Color("c3c7ce"));
+        float size = Math.Min(29, area.Size.Y * 0.5f), left = area.Position.X + 28 + Math.Max(names, Width(text, size)) + 44, right = area.End.X - 46 - Width("100 %", size);
+        if (area.Size.X < 450)
+            right = area.End.X - 40 - Width("100", size);
+        Text(area.Position.X + 28, y, text, size, Ink.Strong);
+        Text(area.End.X - 24, y, shown, size, Ink.Contrast ? Colors.Yellow : Ink.Deep.Darkened(0.2f), WiiAlign.Right, bold: true);
+        right -= 24;
+        value = Math.Clamp(value, 0, 1);
+        Fill(new Rect2(left, y - 4, right - left, 8), 4, Ink.Contrast ? Colors.White : new Color("9aa0a8"));
+        Fill(new Rect2(left, y - 4, Math.Max(8, (right - left) * value), 8), 4, Ink.Accent);
+        Dot(left + (right - left) * value, y, 12 + 4 * warm, Colors.White);
+        Ring(left + (right - left) * value, y, 11 + 4 * warm, 5, Ink.Accent.Darkened(0.12f));
+        if (warm > 0.3f)
+            foreach (int side in new[] { -1, 1 })
+            {
+                float x = side < 0 ? left - 24 : right + 24;
+                Shape([new(x - 5 * side, y - 9), new(x + 6 * side, y), new(x - 5 * side, y + 9)], Ink.Contrast ? Colors.Yellow : Ink.Deep);
+            }
+        Sliders[key] = (left, right - left, set);
     }
 
     /// <summary>The sliders on the page: where each is and what takes its value.</summary>

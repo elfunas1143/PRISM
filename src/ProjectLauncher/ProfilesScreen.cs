@@ -377,7 +377,7 @@ public partial class ProfilesScreen : CenterContainer
         LauncherInterface.Shelf => T("Librero", "Shelf"),
         LauncherInterface.Xmb => "XMB",
         LauncherInterface.Panel => T("Panel X", "Dashboard X"),
-        LauncherInterface.Wii => T("Menú Wii", "Wii Menu"),
+        LauncherInterface.Wii => T("Canales", "Channels"),
         _ => throw new ArgumentOutOfRangeException(nameof(value))
     };
 }

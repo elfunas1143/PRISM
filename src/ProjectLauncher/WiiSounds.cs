@@ -13,7 +13,10 @@ public partial class WiiSounds : Node
     private const int Rate = 32000;
     private static readonly Dictionary<string, AudioStream?> Originals = [];
     private static readonly Dictionary<WiiCue, AudioStreamWav> Own = [];
-    /// <summary>The music of each part of the menu.</summary>
+    /// <summary>
+    /// The music of each part of the menu. Only the menu's and the shop's go on; the others are the short tunes of a
+    /// channel, heard once on entering it (instrucción del usuario, 2026-12-25).
+    /// </summary>
     public const string Menu = "bg-music", Disc = "ch-disc", Shop = "ch-shop", Photo = "ch-photo", News = "ch-news", Mii = "ch-mii";
 
     internal static string PersonalFolder => OS.HasFeature("editor")
@@ -50,7 +53,7 @@ public partial class WiiSounds : Node
             }
         }
         if (stream is AudioStreamOggVorbis endless)
-            endless.Loop = true;
+            endless.Loop = name is Menu or Shop;
         return Originals[name] = stream;
     }
 
@@ -59,7 +62,8 @@ public partial class WiiSounds : Node
     private readonly Dictionary<string, float> _places = [];
     private int _next;
     private ulong _lastHover;
-    private string _playing = "";
+    private string _playing = "", _tune = "";
+    private double _tuneFor;
 
     public bool Enabled { get; set; } = true;
     public bool Music { get; set; } = true;
@@ -107,6 +111,13 @@ public partial class WiiSounds : Node
         string wanted = Music && !Quiet() ? Wanted : "";
         if (wanted.Length > 0 && Load(wanted) is null)
             wanted = Load(Menu) is null ? "" : Menu;
+        // A tune starts on entering or not at all: not again after a window, a game or the user's music.
+        if (Wanted != _tune)
+            (_tune, _tuneFor) = (Wanted, 0);
+        else
+            _tuneFor += delta;
+        if (wanted != Menu && wanted != Shop && wanted != _playing && _tuneFor > 1.2)
+            wanted = "";
         bool changing = wanted != _playing;
         _music.VolumeDb = Mathf.MoveToward(_music.VolumeDb, changing ? -80 : MusicDb, (float)delta * (changing ? 150 : 90));
         if (!changing || _music.Playing && _music.VolumeDb > -60)

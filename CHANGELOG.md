@@ -14,13 +14,14 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Se maneja entera con mando, teclado o ratón.
 - En Ajustes › Personalizar puedes cambiar el color, el emblema del orbe (la equis o el prisma de PRISM en verde), el movimiento del fondo y los sonidos.
 
-### Menú Wii, la quinta interfaz
+### Canales, la quinta interfaz
 - Nueva interfaz inspirada en el menú de la Wii: cada juego es un canal que se anima en su cuadro y crece hasta llenar la pantalla al abrirlo.
 - Los canales se animan con el fondo, la portada y el logo de cada juego. En los ajustes eliges qué se muestra en el cuadro y qué al abrir el canal.
 - En cada juego puedes cambiar lo que muestra su canal, qué parte del fondo se ve y cómo aparece el logo, con diez animaciones.
 - Con el ratón, el cursor es la manita de la Wii. Los canales se pueden mover de sitio.
 - El menú lateral toma el aspecto del menú HOME.
 - Tiene canales de música y vídeos, colecciones y un tablón con tu actividad y tus notas.
+- En el Canal Música ves tus discos y playlists, sus canciones y la cola, con todos los botones de reproducción.
 - Puedes cambiar el color, el fondo, el reloj, la animación, los sonidos y la manita.
 
 ### Recursos

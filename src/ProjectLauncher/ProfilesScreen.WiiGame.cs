@@ -182,7 +182,8 @@ public partial class ProfilesScreen
             if (_tab + step is < 0 or > 2)
                 return false;
             Go(_tab + step);
-            Canvas.Choose("tab" + _tab);
+            // The same thing in the other tab, or its first one: never the tab itself, that would have to be left again.
+            Canvas.Choose(OnLogo ? "entrance" + (int)Look.Entrance : "show");
             return true;
         }
 
@@ -195,17 +196,67 @@ public partial class ProfilesScreen
         public override bool Move(int x, int y)
         {
             if (!_held)
-            {
-                if (x == 0 || Canvas.Selected != "show")
-                    return base.Move(x, y);
-                NextShow(x);
-                return true;
-            }
+                return Canvas.Lit ? Walk(x, y) : Canvas.Go(x, y);
             if (OnLogo)
                 Place(Look.LogoX + x * 0.02f, Look.LogoY + y * 0.03f, snap: false);
             else
                 Set(Look.X + x * 0.02f, Look.Y + y * 0.03f);
             return true;
+        }
+
+        /// <summary>
+        /// The way of the controller: in each tab, one thing under another; left and right change the ones that have a value.
+        /// </summary>
+        private bool Walk(int x, int y)
+        {
+            string key = Canvas.Selected;
+            if (key.StartsWith("tab"))
+            {
+                if (x == 0)
+                    return y > 0 && To(OnLogo ? "logo" : "frame", OnLogo ? "entrance0" : "show");
+                if (_tab + x is < 0 or > 2)
+                    return false;
+                Go(_tab + x);
+                Canvas.Choose("tab" + _tab);
+                return true;
+            }
+            if (x != 0 && key == "show")
+            {
+                NextShow(x);
+                return true;
+            }
+            if (x != 0 && Canvas.Sliders.ContainsKey(key))
+                return base.Move(x, y);
+            string[] foot = ["back", "centre", OnLogo ? "again" : "reset", "use"];
+            if (!OnLogo)
+                return Step(x, y, [["tab0", "tab1", "tab2"], ["frame"], ["show"], ["zoom"], ["size"], foot], row => row[0] == "tab0" ? "tab" + _tab : null);
+            int number = char.IsDigit(key[^1]) ? key[^1] - '0' : 0;
+            if (key.StartsWith("entrance"))
+                return x < 0 ? number % 2 == 1 ? To("entrance" + (number - 1)) : To("logo") : x > 0 ? number % 2 == 0 && To("entrance" + (number + 1))
+                    : y < 0 ? To(number < 2 ? "tab2" : "entrance" + (number - 2)) : To(number < 8 ? "entrance" + (number + 2) : number == 8 ? "logoOn" : "logoOff");
+            return (key, x, y) switch
+            {
+                ("logo", > 0, _) => To("entrance" + (int)Look.Entrance),
+                ("logo", _, < 0) => To("tab2"),
+                ("logo", _, > 0) => To("size"),
+                ("size", _, < 0) => To("logo", "tab2"),
+                ("size", _, > 0) => To("delay"),
+                ("delay", _, < 0) => To("size"),
+                ("delay", _, > 0) => To("rest" + (int)Look.Rest),
+                ("logoOn" or "logoOff", _, < 0) => To(key == "logoOn" ? "entrance8" : "entrance9"),
+                (_, _, < 0) when key.StartsWith("rest") => To("delay"),
+                (_, _, < 0) when key == "use" => To("logoOn"),
+                (_, _, < 0) when foot.Contains(key) => To("rest" + (key == "back" ? 0 : key == "centre" ? 1 : 3)),
+                _ => Step(x, y, [["rest0", "rest1", "rest2", "rest3", "logoOn", "logoOff"], foot])
+            };
+
+            bool To(params string[] keys)
+            {
+                if (keys.FirstOrDefault(Canvas.Keys.Contains) is not { } to)
+                    return false;
+                Canvas.Choose(to);
+                return true;
+            }
         }
 
         /// <summary>The next thing to show; before the first one, what the settings of the interface say.</summary>
@@ -301,6 +352,9 @@ public partial class ProfilesScreen
                 canvas.Choice("tab" + index, x - wide, 16, 60, tabs[index], _tab == index, () => Go(own));
                 x -= wide + 14;
             }
+            bool pad = Screen._lastInput == InputKind.Controller;
+            canvas.Text(x - 6, 46, pad ? "LB" : "Q", 27, Colors.White, WiiAlign.Right, bold: true);
+            canvas.Text(1384, 46, pad ? "RB" : "E", 27, Colors.White, bold: true);
             double time = Deck.Still ? 30 : _since;
             if (OnLogo)
                 DrawLogo(canvas, time);
@@ -319,7 +373,7 @@ public partial class ProfilesScreen
         private void DrawFace(WiiCanvas canvas, double time)
         {
             var ink = canvas.Ink;
-            var room = new Rect2(70, 114, 1300, 410);
+            var room = new Rect2(70, 108, 1300, 374);
             canvas.Fill(room, 14, new Color("0d1016"));
             var picture = WiiArt.HasScene(Shows) ? Deck.Art(game, 2048, ResourceKind.Background, ResourceKind.Screenshot) : null;
             if (picture is null)
@@ -337,20 +391,23 @@ public partial class ProfilesScreen
                 canvas.Picture(picture, seen, 0, part);
                 bool on = canvas.Target("frame", seen, T("Recuadro: pulsa para moverlo", "Frame: press to move it"), () => _held = !_held, drag: true);
                 float warm = canvas.Warm("frame", on);
-                canvas.Edge(seen, 10, 7 + 2 * warm, _held ? new Color("ff9f2e") : ink.Accent);
+                canvas.Edge(seen, 10, 6 + 4 * warm, _held ? new Color("ff9f2e") : ink.Accent);
+                if (on || _held)
+                    Note(canvas, room);
             }
-            canvas.Pill("show", 70, 546, 660, 72, T("Muestra", "Shows"), 29, () => NextShow(1), value: Look.Show is { } show ? Screen.WiiShowName(show, Part) : T("Como en Ajustes", "As in Settings"));
-            canvas.Text(70, 664, T("Acercar", "Zoom"), 27, ink.Strong);
-            canvas.Slider("zoom", 206, 664, 160, ZoomAt, $"{T("Acercar el fondo", "Zoom the background")}: {Look.Zoom * 100:0} %", value =>
-            {
-                Look = Look with { Zoom = Mathf.Lerp(1, WiiLook.MaxZoom, value) };
-                Set(Look.X, Look.Y);
-            });
-            canvas.Text(426, 664, T("Tamaño", "Size"), 27, ink.Strong);
-            Size(canvas, 545, 664, 180);
-            canvas.Text(870, 604, T("Así", "How it"), 28, ink.Strong, WiiAlign.Right, bold: true);
-            canvas.Text(870, 642, T("quedará", "will look"), 28, ink.Strong, WiiAlign.Right, bold: true);
-            var result = new Rect2(900, 546, 146 * Shape, 146);
+            canvas.Pill("show", 70, 494, 760, 62, T("Muestra", "Shows"), 29, () => NextShow(1), value: Look.Show is { } show ? "◄  " + Screen.WiiShowName(show, Part) + "  ►" : "◄  " + T("Como en Ajustes", "As in Settings") + "  ►");
+            float names = Math.Max(WiiCanvas.Width(T("Acercar", "Zoom"), 29), WiiCanvas.Width(T("Tamaño", "Size"), 29));
+            if (picture is not null)
+                canvas.SliderRow("zoom", new Rect2(70, 566, 760, 62), T("Acercar", "Zoom"), $"{Look.Zoom * 100:0} %", ZoomAt, names, value =>
+                {
+                    Look = Look with { Zoom = Mathf.Lerp(1, WiiLook.MaxZoom, value) };
+                    Set(Look.X, Look.Y);
+                });
+            // With only the background there is nothing over it to make larger.
+            if (Shows != WiiShow.Background)
+                Size(canvas, new Rect2(70, picture is null ? 566 : 638, 760, 62), names);
+            canvas.Text(1115, 512, T("Así quedará", "How it will look"), 28, ink.Strong, WiiAlign.Middle, bold: true);
+            var result = new Rect2(1115 - 80 * Shape, 534, 160 * Shape, 160);
             var frame = _tab == 0 ? new Vector2(288, 158) : new Vector2(1440, 612);
             var look = Kept;
             if (Deck.Face("result" + _tab, frame, canvas.Pixels * result.Size.X / frame.X, !Deck.Still, face =>
@@ -364,13 +421,25 @@ public partial class ProfilesScreen
             canvas.Edge(result.Grow(-2.5f), 16, 5, ink.Edge);
         }
 
-        private void Size(WiiCanvas canvas, float x, float y, float width) => canvas.Slider("size", x, y, width, SizeAt, $"{T("Tamaño", "Size")}: {Look.LogoSize * 100:0} %",
+        private void Size(WiiCanvas canvas, Rect2 area, float names) => canvas.SliderRow("size", area, T("Tamaño", "Size"), $"{Look.LogoSize * 100:0} %", SizeAt, names,
             value => Look = Look with { LogoSize = Mathf.Lerp(WiiLook.MinLogo, WiiLook.MaxLogo, value) });
+
+        /// <summary>How what is chosen over the picture is moved, said while it is.</summary>
+        private void Note(WiiCanvas canvas, Rect2 room)
+        {
+            if (Screen._lastInput == InputKind.Mouse)
+                return;
+            string text = _held ? T("Muévelo con las flechas y pulsa Aceptar", "Move it with the arrows and press Confirm") : T("Pulsa Aceptar para moverlo", "Press Confirm to move it");
+            float wide = WiiCanvas.Width(text, 27, true) + 50;
+            var place = new Rect2(room.GetCenter().X - wide / 2, room.End.Y - 58, wide, 46);
+            canvas.Fill(place, 23, new Color(0, 0, 0, 0.78f));
+            canvas.Text(place.GetCenter().X, place.GetCenter().Y, text, 27, Colors.White, WiiAlign.Middle, bold: true);
+        }
 
         private void DrawLogo(WiiCanvas canvas, double time)
         {
             var ink = canvas.Ink;
-            _view = new Rect2(70, 114, 900, 388);
+            _view = new Rect2(70, 108, 900, 388);
             var stage = new Vector2(1440, 1440 * 388 / 900f);
             var look = Look;
             if (Deck.Face("adjust", stage, canvas.Pixels * 900 / 1440, !Deck.Still, face => WiiArt.Presentation(Deck, face, game, new Rect2(Vector2.Zero, stage), time, look)) is { } seen)
@@ -381,7 +450,10 @@ public partial class ProfilesScreen
             {
                 bool on = canvas.Target("logo", place, T("Logo: pulsa para moverlo", "Logo: press to move it"), () => _held = !_held, drag: true);
                 if (on || _held)
-                    canvas.Edge(place, 8, 3, _held ? new Color("ff9f2e") : ink.Accent);
+                {
+                    canvas.Edge(place, 8, 4, _held ? new Color("ff9f2e") : ink.Accent);
+                    Note(canvas, _view);
+                }
                 if (_held || canvas.Dragging)
                 {
                     if (look.LogoX == 0.5f)
@@ -395,29 +467,27 @@ public partial class ProfilesScreen
             for (int index = 0; index < names.Length; index++)
             {
                 var entrance = (WiiEntrance)index;
-                canvas.Choice("entrance" + index, 1000 + index % 2 * 191, 156 + index / 2 * 70, 60, names[index], has && look.Entrance == entrance, () => Replay(() =>
+                canvas.Choice("entrance" + index, 1000 + index % 2 * 191, 160 + index / 2 * 74, 62, names[index], has && look.Entrance == entrance, () => Replay(() =>
                 {
                     WithLogo(true);
                     Look = Look with { Entrance = entrance };
                 }), 27, 179);
             }
-            canvas.Text(70, 548, T("Tamaño", "Size"), 28, ink.Strong);
-            Size(canvas, 210, 548, 285);
-            canvas.Text(540, 548, T("Aparece a los", "Comes after"), 28, ink.Strong);
-            string seconds = look.LogoDelay.ToString("0.0", Screen.PlayCulture()) + " s";
-            canvas.Slider("delay", 752, 548, 213, look.LogoDelay / WiiLook.MaxDelay, $"{T("Aparece a los", "Comes after")}: {seconds}", value => Replay(() => Look = Look with { LogoDelay = MathF.Round(value * WiiLook.MaxDelay * 10) / 10 }));
-            canvas.Text(1000, 548, seconds, 28, ink.Strong, bold: true);
-            canvas.Text(70, 636, T("Después", "Then"), 28, ink.Strong);
+            float titles = Math.Max(WiiCanvas.Width(T("Aparece a los", "Comes after"), 29), WiiCanvas.Width(T("Tamaño", "Size"), 29));
+            Size(canvas, new Rect2(70, 506, 900, 60), titles);
+            canvas.SliderRow("delay", new Rect2(70, 574, 900, 60), T("Aparece a los", "Comes after"), look.LogoDelay.ToString("0.0", Screen.PlayCulture()) + " s", look.LogoDelay / WiiLook.MaxDelay, titles,
+                value => Replay(() => Look = Look with { LogoDelay = MathF.Round(value * WiiLook.MaxDelay * 10) / 10 }));
+            canvas.Text(70, 670, T("Después", "Then"), 28, ink.Strong);
             float x = 204;
             string[] rests = [T("Quieto", "Still"), T("Flotar", "Float"), T("Latir", "Beat"), T("Brillar", "Shine")];
             for (int index = 0; index < rests.Length; index++)
             {
                 var rest = (WiiRest)index;
-                x += canvas.Choice("rest" + index, x, 606, 60, rests[index], look.Rest == rest, () => Look = Look with { Rest = rest }) + 14;
+                x += canvas.Choice("rest" + index, x, 642, 56, rests[index], look.Rest == rest, () => Look = Look with { Rest = rest }) + 14;
             }
-            canvas.Text(1000, 636, "Logo", 28, ink.Strong);
-            float yes = canvas.Choice("logoOn", 1080, 606, 60, T("Sí", "Yes"), has, () => Replay(() => WithLogo(true)));
-            canvas.Choice("logoOff", 1094 + yes, 606, 60, "No", !has, () => Replay(() => WithLogo(false)));
+            canvas.Text(1000, 670, "Logo", 28, ink.Strong);
+            float yes = canvas.Choice("logoOn", 1080, 642, 56, T("Sí", "Yes"), has, () => Replay(() => WithLogo(true)));
+            canvas.Choice("logoOff", 1094 + yes, 642, 56, "No", !has, () => Replay(() => WithLogo(false)));
         }
     }
 }

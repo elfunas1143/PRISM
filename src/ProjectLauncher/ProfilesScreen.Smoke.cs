@@ -3382,8 +3382,13 @@ public partial class ProfilesScreen
             await At(nameof(WiiMenu), null);
             Require(_interfaceBrowser?.Name == "WiiBrowser" && _wii!.Page.Game is not null, "the menu of the Wii opens on a game");
             if (Directory.Exists(WiiSounds.PersonalFolder))
+            {
+                foreach (string tune in new[] { WiiSounds.Disc, WiiSounds.Photo, WiiSounds.News, WiiSounds.Mii })
+                    Require(WiiSounds.Load(tune) is AudioStreamOggVorbis { Loop: false }, $"the tune of a channel is heard once ({tune})");
+                Require(WiiSounds.Load(WiiSounds.Menu) is AudioStreamOggVorbis { Loop: true }, "the music of the menu goes on");
                 Require(WiiSounds.Known.All(name => WiiSounds.Load(name) is not null), "every original sound of the console is there and Godot reads it"
                     + $" ({string.Join(", ", WiiSounds.Known.Where(name => WiiSounds.Load(name) is null))})");
+            }
 
             ShowWii(profile, WiiMenuAt(game.Id));
             await On(nameof(WiiMenu), "the menu opens at the game asked for");
@@ -3427,6 +3432,26 @@ public partial class ProfilesScreen
             await At(nameof(WiiAdjust), deck => new WiiAdjust(deck, game));
             await Tap(JoyButton.DpadRight);
             await Tap(JoyButton.DpadRight);
+            // Down goes over everything, one thing at a time, and left and right change the bars without leaving them.
+            foreach (string next in new[] { "size", "foot", "size", "show", "tab0" })
+            {
+                bool down = next is "size" && _wii!.Canvas.Selected == "show" || next == "foot";
+                await Tap(down ? JoyButton.DpadDown : JoyButton.DpadUp);
+                if (_wii!.Canvas.Selected is "zoom" or "frame")
+                    await Tap(down ? JoyButton.DpadDown : JoyButton.DpadUp);
+                Require(next == "foot" ? _wii!.Canvas.Selected is "back" or "centre" : _wii!.Canvas.Selected == next, $"the editor of the channel goes to {next} ({_wii!.Canvas.Selected})");
+            }
+            await Tap(JoyButton.RightShoulder);
+            await Tap(JoyButton.RightShoulder);
+            var walked = new HashSet<string>();
+            _wii!.Canvas.Choose("size");
+            await Frame();
+            foreach (var button in new[] { JoyButton.DpadRight, JoyButton.DpadDown, JoyButton.DpadRight, JoyButton.DpadDown, JoyButton.DpadRight, JoyButton.DpadRight, JoyButton.DpadRight, JoyButton.DpadUp, JoyButton.DpadLeft })
+            {
+                await Tap(button);
+                walked.Add(_wii.Canvas.Selected);
+            }
+            Require(walked.SetEquals(["size", "delay", "rest1", "rest2", "rest3", "logoOn", "entrance8", "logo"]) || walked.SetEquals(["size", "delay", "rest1", "rest2", "rest3", "logoOn", "entrance8"]), $"the tab of the logo is walked by its rows ({string.Join(", ", walked)})");
             foreach (string choose in new[] { "tab2", "logoOff", "logoOn", "entrance4", "use" })
             {
                 _wii!.Canvas.Choose(choose);
@@ -3465,6 +3490,15 @@ public partial class ProfilesScreen
             await On(nameof(WiiMenu), "Save closes the settings");
             Require(_wii!.Look.Colour == WiiColour.Green && _database.Wii.GetPreferences(profile.Id).Colour == WiiColour.Green, "Save keeps the look");
             _database.Wii.SavePreferences(profile.Id, WiiPreferences.Default);
+
+            // A collection that only filters by platform repeats the square of the platform, so it is not shown.
+            long repeated = _database.UserCollections.Create(profile.Id, "Repetida Wii", new GameFilter { Platforms = ["Windows"] });
+            long wanted = _database.UserCollections.Create(profile.Id, "Propia Wii", new GameFilter { Platforms = ["Windows"], Sources = [game.Source] });
+            await At(nameof(WiiCollections), deck => new WiiCollections(deck));
+            var squares = ((WiiCollections)_wii!.Page).Names;
+            Require(squares.Contains("Propia Wii") && !squares.Contains("Repetida Wii") && squares.Contains("Windows"), $"the collections of one platform are not repeated ({string.Join(", ", squares)})");
+            _database.UserCollections.Delete(profile.Id, repeated);
+            _database.UserCollections.Delete(profile.Id, wanted);
 
             foreach (var (page, open) in new (string, Func<WiiDeck, WiiPage>)[]
             {
@@ -3507,6 +3541,53 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadLeft);
             await Tap((JoyButton)_controls.Back);
             await Until(() => _panel?.PageName == nameof(PanelPlayer), "Back returns to the player");
+            _music.Stop();
+
+            // The music channel of the Wii: a record, its songs, the queue and what can be done with a song.
+            var (confirm, back) = ((JoyButton)_controls.Confirm, (JoyButton)_controls.Back);
+            var full = _database.Music.Albums().MaxBy(item => item.TrackCount)!;
+            ShowWii(profile, new([deck => new WiiMenu(deck), deck => new WiiRecords(deck, at: "album" + full.Id)]));
+            async Task On(string page, string message) => await Until(() => _wii?.PageName == page && _wii.Settled && _wii.Canvas.Keys.Any(), $"{message} ({_wii?.PageName})");
+            async Task Pick(string key)
+            {
+                await Until(() => _wii!.Canvas.Keys.Contains(key), $"{key} is on the page");
+                _wii!.Canvas.Choose(key);
+                await Frame();
+            }
+            await On(nameof(WiiRecords), "the music channel opens");
+            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.DpadRight);
+            Require(_wii!.Canvas.Selected == "songs", $"right goes over the buttons of the foot ({_wii.Canvas.Selected})");
+            await Tap(confirm);
+            await On(nameof(WiiSongs), "the songs of the record open");
+            await Tap(confirm);
+            Require(_music.Track?.Id == _database.Music.Tracks(full.Id)[0].Id, "a song plays from the list");
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+            await On(nameof(WiiSong), "a song has its options");
+            int waiting = _music.Queue.Tracks.Count;
+            await Pick("add");
+            await Tap(confirm);
+            await On(nameof(WiiSongs), "the song is added and its list is back");
+            Require(_music.Queue.Tracks.Count == waiting + 1, "the song waits in the queue");
+            await Tap(JoyButton.RightShoulder);
+            await Frame();
+            await Tap(JoyButton.DpadDown);
+            string second = _wii.Canvas.Selected;
+            if (second == "song1")
+            {
+                await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+                await On(nameof(WiiSong), "a song of the queue has its options");
+                await Pick("remove");
+                await Tap(confirm);
+                await On(nameof(WiiSongs), "the queue is back");
+                Require(_music.Queue.Tracks.Count == waiting, "the song leaves the queue");
+            }
+            await Pick("all");
+            await Tap(confirm);
+            Require(!_music.Active && _music.Queue.Tracks.Count == 0, "the queue is emptied");
+            await Tap(back);
+            await On(nameof(WiiRecords), "Back returns to the records");
             _music.Stop();
             ShowXmb(profile);
             await Frame();
