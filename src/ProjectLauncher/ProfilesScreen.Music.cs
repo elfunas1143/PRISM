@@ -138,6 +138,7 @@ public partial class ProfilesScreen
         "XmbBrowser" => () => ShowInterface(profile, LauncherInterface.Xmb),
         "PanelBrowser" when _panel is { } panel => panel.Return(),
         "WiiBrowser" when _wii is { } wii => wii.Return(),
+        "SpiralBrowser" when _spiral is { } spiral => spiral.Return(),
         _ => () => ReturnToLauncher(profile)
     };
 

@@ -11,7 +11,7 @@ public partial class ProfilesScreen
     private void ShowGameOptions(InterfaceContext context, GameEntry game, Control? opener)
     {
         // Over the Grid the options take the Grid's look: a balloon beside the selected game (2026-12-20).
-        if (context.Type is LauncherInterface.Grid or LauncherInterface.Wii && !_display.HighContrast)
+        if (context.Type is LauncherInterface.Grid or LauncherInterface.Wii or LauncherInterface.Spiral && !_display.HighContrast)
         {
             ShowGridGameOptions(context, game, opener);
             return;

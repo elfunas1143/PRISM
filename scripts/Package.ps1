@@ -50,6 +50,10 @@ try {
     if (Test-Path -LiteralPath $personalPanel -PathType Container) {
         Copy-Item -Recurse -LiteralPath $personalPanel -Destination $export
     }
+    $personalSpiral = Join-Path $BuildRoot 'personal-spiral'
+    if (Test-Path -LiteralPath $personalSpiral -PathType Container) {
+        Copy-Item -Recurse -LiteralPath $personalSpiral -Destination $export
+    }
     $personalWii = Join-Path $BuildRoot 'personal-wii'
     if (Test-Path -LiteralPath $personalWii -PathType Container) {
         Copy-Item -Recurse -LiteralPath $personalWii -Destination $export

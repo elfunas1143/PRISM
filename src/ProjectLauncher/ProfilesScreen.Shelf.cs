@@ -3269,7 +3269,7 @@ public partial class ProfilesScreen
     private void ShowCollectionEditor(long profileId, Control opener, UserCollection? existing, Action<long> saved)
     {
         // Over the Grid (2026-12-20): its light window, the kind as two cards and how many games match.
-        bool grid = FrontInterface()?.Type is LauncherInterface.Grid or LauncherInterface.Wii && !_display.HighContrast;
+        bool grid = FrontInterface()?.Type is LauncherInterface.Grid or LauncherInterface.Wii or LauncherInterface.Spiral && !_display.HighContrast;
         string title = existing is null ? T("Nueva colección", "New collection") : T("Editar colección", "Edit collection");
         var (dialog, body, apply, cancel) = grid
             ? CreateGridWindow("ShelfCollectionEditor", title, opener) is var gridWindow ? (gridWindow.Dialog, gridWindow.Body, gridWindow.Apply, gridWindow.Cancel) : default

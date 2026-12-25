@@ -137,6 +137,7 @@ public sealed class ResourceManagerTests : IDisposable
         Offers(LauncherInterface.Shelf, ResourceKind.Manual);
         Offers(LauncherInterface.Xmb, ResourceKind.Logo, ResourceKind.Card, ResourceKind.Background, ResourceKind.Music);
         Offers(LauncherInterface.Panel, ResourceKind.Icon);
+        Offers(LauncherInterface.Spiral, ResourceKind.Icon);
         Offers(LauncherInterface.Wii, ResourceKind.Icon, ResourceKind.Logo, ResourceKind.Background, ResourceKind.Music);
         Assert.True(ResourceCatalog.ShownIn(LauncherInterface.All, ResourceKind.Manual));
         // Downloads follow the same rule.

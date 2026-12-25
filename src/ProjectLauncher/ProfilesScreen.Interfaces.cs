@@ -19,6 +19,7 @@ public partial class ProfilesScreen
             case LauncherInterface.Xmb: ShowXmb(profile); break;
             case LauncherInterface.Panel: ShowPanel(profile); break;
             case LauncherInterface.Wii: ShowWii(profile); break;
+            case LauncherInterface.Spiral: ShowSpiral(profile); break;
         }
     }
 
@@ -108,6 +109,7 @@ public partial class ProfilesScreen
                 LauncherInterface.Xmb => BuildXmb(browser, profile, display, preview: true),
                 LauncherInterface.Panel => BuildPanel(browser, profile, display, preview: true),
                 LauncherInterface.Wii => BuildWii(browser, profile, display, preview: true),
+                LauncherInterface.Spiral => BuildSpiral(browser, profile, display, preview: true),
                 _ => BuildGrid(browser, profile, preview: true)
             };
         }

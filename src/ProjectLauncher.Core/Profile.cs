@@ -12,7 +12,9 @@ public enum LauncherInterface
     Panel = 8,
     /// <summary>The menu of channels in the manner of the Wii: twelve moving squares a page and a pointing hand.</summary>
     Wii = 16,
-    All = Grid | Shelf | Xmb | Panel | Wii
+    /// <summary>«Espiral», in the manner of the Dreamcast: floating icons over a sky and a memory card with a screen.</summary>
+    Spiral = 32,
+    All = Grid | Shelf | Xmb | Panel | Wii | Spiral
 }
 
 public enum LauncherLanguage
@@ -54,7 +56,7 @@ public sealed record ProfileSettings(LauncherLanguage Language, LauncherInterfac
             throw new ArgumentOutOfRangeException(nameof(Language));
         if (Interfaces == 0 || (Interfaces & ~LauncherInterface.All) != 0)
             throw new ArgumentOutOfRangeException(nameof(Interfaces));
-        if (StartupInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb or LauncherInterface.Panel or LauncherInterface.Wii)
+        if (StartupInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb or LauncherInterface.Panel or LauncherInterface.Wii or LauncherInterface.Spiral)
             || !Interfaces.HasFlag(StartupInterface))
             throw new ArgumentOutOfRangeException(nameof(StartupInterface));
     }

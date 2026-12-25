@@ -856,7 +856,7 @@ public static class ResourceCatalog
     /// <summary>
     /// Whether the manager's «Interfaz» filter offers this resource for an interface (instrucción del usuario, 2026-12-24):
     /// all of them the parts of the box and its disc; the Grid also its icons, logos and backgrounds; the Shelf the manual;
-    /// the XMB its cards, logos, backgrounds and music; the panel only its icons; the Wii menu, what its
+    /// the XMB its cards, logos, backgrounds and music; the panel and Espiral only their icons; the Wii menu, what its
     /// channels are made of.
     /// </summary>
     public static bool ShownIn(LauncherInterface type, ResourceKind kind) => type switch
@@ -864,7 +864,7 @@ public static class ResourceCatalog
         LauncherInterface.Grid => IsCasePart(kind) || kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Background,
         LauncherInterface.Shelf => IsCasePart(kind) || kind is ResourceKind.Manual,
         LauncherInterface.Xmb => IsCasePart(kind) || kind is ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.Music,
-        LauncherInterface.Panel => IsCasePart(kind) || kind is ResourceKind.Icon,
+        LauncherInterface.Panel or LauncherInterface.Spiral => IsCasePart(kind) || kind is ResourceKind.Icon,
         LauncherInterface.Wii => IsCasePart(kind) || kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Background or ResourceKind.Music,
         _ => true
     };

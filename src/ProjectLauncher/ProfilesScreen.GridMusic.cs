@@ -22,6 +22,11 @@ public partial class ProfilesScreen
             panel.OpenPlayer();
             return;
         }
+        if (FrontInterface()?.Type == LauncherInterface.Spiral && _spiral is { } spiral)
+        {
+            spiral.OpenPlayer();
+            return;
+        }
         if (FrontInterface()?.Type == LauncherInterface.Wii && _wii is { } wii)
         {
             wii.OpenPlayer();

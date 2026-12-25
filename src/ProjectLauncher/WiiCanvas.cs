@@ -49,7 +49,7 @@ public partial class WiiCanvas : Control
     }
 
     private static readonly Dictionary<string, Texture2D> Gradients = [];
-    private static readonly Dictionary<(int, int, int), StyleBoxFlat> Boxes = [];
+    private static readonly Dictionary<(int, int, int, bool), StyleBoxFlat> Boxes = [];
     private List<Spot> _spots = [], _last = [];
     private readonly Dictionary<string, float> _warm = [];
     private Transform2D _base = Transform2D.Identity, _at = Transform2D.Identity;
@@ -63,6 +63,8 @@ public partial class WiiCanvas : Control
     public Vector2 Frame { get; init; } = new(1440, 810);
     /// <summary>A channel fills its whole square, cutting what is left over.</summary>
     public bool Covers { get; init; }
+    /// <summary>The shadows are whole, for shapes that leave part of them in sight below.</summary>
+    public bool FullShadows { get; init; }
     public Action<WiiCanvas>? Paint { get; set; }
     public float Pixels { get; private set; } = 1;
     /// <summary>What the window shows, in the units of the canvas: more than the frame when it is not 16:9.</summary>
@@ -218,10 +220,11 @@ public partial class WiiCanvas : Control
     {
         if (Ink.Contrast)
             return;
-        var key = ((int)radius, (int)size, (int)(alpha * _alpha * 100));
+        var key = ((int)radius, (int)size, (int)(alpha * _alpha * 100), FullShadows);
         if (!Boxes.TryGetValue(key, out var box))
         {
-            box = new StyleBoxFlat { DrawCenter = false, ShadowSize = key.Item2, ShadowColor = new Color(0.1f, 0.12f, 0.15f, key.Item3 / 100f) };
+            var shade = new Color(0.1f, 0.12f, 0.15f, key.Item3 / 100f);
+            box = new StyleBoxFlat { DrawCenter = FullShadows, BgColor = shade, ShadowSize = key.Item2, ShadowColor = shade };
             box.SetCornerRadiusAll(key.Item1);
             Boxes[key] = box;
         }

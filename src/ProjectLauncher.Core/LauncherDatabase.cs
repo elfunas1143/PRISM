@@ -933,6 +933,15 @@ public sealed class LauncherDatabase
             text TEXT NOT NULL CHECK(length(text) BETWEEN 1 AND 500)
         );
         CREATE INDEX wii_notes_day ON wii_notes(profile_id, day);
+        """,
+        // 2026-12-25: the sixth interface; who had all of them has this one too.
+        """
+        ALTER TABLE profiles ADD COLUMN spiral_tutorial INTEGER NOT NULL DEFAULT 0 CHECK(spiral_tutorial IN (0, 1));
+        UPDATE profiles SET interface_all=63 WHERE interface_all=31;
+        CREATE TABLE spiral_preferences (
+            profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+            settings TEXT NOT NULL
+        );
         """
     ];
 
@@ -976,6 +985,7 @@ public sealed class LauncherDatabase
         Xmb = new XmbStore(this);
         Panel = new PanelStore(this);
         Wii = new WiiStore(this);
+        Spiral = new SpiralStore(this);
         Providers = new ArtworkProviderSettings(this);
         Credentials = new ProviderCredentials(Path.GetDirectoryName(FilePath)!);
         VinylSearch = new VinylSearchStore(this);
@@ -1021,6 +1031,7 @@ public sealed class LauncherDatabase
     public XmbStore Xmb { get; }
     public PanelStore Panel { get; }
     public WiiStore Wii { get; }
+    public SpiralStore Spiral { get; }
     public MusicStore Music { get; }
     public GameVideoStore Videos { get; }
     public GameThemeStore Themes { get; }

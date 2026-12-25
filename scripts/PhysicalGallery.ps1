@@ -29,6 +29,8 @@
     # wii: el Menú Wii: menú, dos canales, disco y ficha del juego (seis capturas).
     # wiichannels: editar el icono, la presentación y el logo de un juego, y cada opción de qué se muestra (quince). wiimedia: música, vídeos, colecciones y tablón (cinco).
     # wiimenus: opciones, ajustes, menú lateral al estilo HOME, buscador y elección de interfaces (siete).
+    # spiral: Espiral: menú, juegos, opciones del juego, Archivo y la tarjeta en grande (cinco). spiralmedia: música, playlists, tráileres y pantalla completa (cuatro).
+    # spiralmenus: ajustes, fondo en espiral, noche, menú lateral y elección de interfaces (cinco).
     # Todos con el arte de prueba de Hades.
     [string]$Set = '',
     # Con el launcher ya compilado: permite varias galerías a la vez.

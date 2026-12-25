@@ -5,7 +5,7 @@ using System.IO;
 
 public partial class ProfilesScreen : CenterContainer
 {
-    private static readonly LauncherInterface[] Interfaces = [LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb, LauncherInterface.Panel, LauncherInterface.Wii];
+    private static readonly LauncherInterface[] Interfaces = [LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb, LauncherInterface.Panel, LauncherInterface.Wii, LauncherInterface.Spiral];
     private static readonly LauncherLanguage[] Languages = [LauncherLanguage.Spanish, LauncherLanguage.English];
 
     private readonly VBoxContainer _content = new()
@@ -253,7 +253,7 @@ public partial class ProfilesScreen : CenterContainer
                 && Path.GetFileName(directory).StartsWith("physical-gallery-", StringComparison.Ordinal))
                 _ = physical + 3 < userArguments.Length && userArguments[physical + 3].StartsWith("prisma-", StringComparison.Ordinal)
                     ? RunPrismGallery(userArguments[physical + 1], userArguments[physical + 2], userArguments[physical + 3]["prisma-".Length..])
-                    : physical + 3 < userArguments.Length && userArguments[physical + 3] is "ps1" or "formats" or "shelf" or "xmb" or "resources" or "music" or "records" or "xmbmusic" or "xmbredesign" or "panel" or "panelmedia" or "panelmenus" or "panelsearch" or "paneltravel" or "wii" or "wiichannels" or "wiimedia" or "wiimenus" or "miniplayer" or "avatars" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "menus" or "wall" or "clocks" or "widgets"
+                    : physical + 3 < userArguments.Length && userArguments[physical + 3] is "ps1" or "formats" or "shelf" or "xmb" or "resources" or "music" or "records" or "xmbmusic" or "xmbredesign" or "panel" or "panelmedia" or "panelmenus" or "panelsearch" or "paneltravel" or "wii" or "wiichannels" or "wiimedia" or "wiimenus" or "spiral" or "spiralmedia" or "spiralmenus" or "miniplayer" or "avatars" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "menus" or "wall" or "clocks" or "widgets"
                     ? RunPs1Gallery(userArguments[physical + 1], userArguments[physical + 2], userArguments[physical + 3])
                     : RunPhysicalGallery(userArguments[physical + 1], userArguments[physical + 2]);
 
@@ -378,6 +378,7 @@ public partial class ProfilesScreen : CenterContainer
         LauncherInterface.Xmb => "XMB",
         LauncherInterface.Panel => T("Panel X", "Dashboard X"),
         LauncherInterface.Wii => T("Canales", "Channels"),
+        LauncherInterface.Spiral => T("Espiral", "Spiral"),
         _ => throw new ArgumentOutOfRangeException(nameof(value))
     };
 }

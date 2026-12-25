@@ -175,7 +175,7 @@ public partial class ProfilesScreen
             var badge = new PrismHex(ui, 104, 118)
             {
                 Whole = true, Fill = ui.Main, IconSize = 48, IconColor = ui.Ink, SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-                Icon = done ? "check" : run.Type switch { LauncherInterface.Shelf => "shelf", LauncherInterface.Xmb => "xmb", LauncherInterface.Panel => "panel", LauncherInterface.Wii => "wii", _ => "apps" }
+                Icon = done ? "check" : run.Type switch { LauncherInterface.Shelf => "shelf", LauncherInterface.Xmb => "xmb", LauncherInterface.Panel => "panel", LauncherInterface.Wii => "wii", LauncherInterface.Spiral => "spiral", _ => "apps" }
             };
             column.AddChild(badge);
             run.Heading = ui.Label(done ? T("Ya lo tienes", "You have got it") : run.Type switch
@@ -184,6 +184,7 @@ public partial class ProfilesScreen
                 LauncherInterface.Xmb => T("Conoce la XMB", "Meet the XMB"),
                 LauncherInterface.Panel => T("Conoce el Panel X", "Meet the Dashboard X"),
                 LauncherInterface.Wii => T("Conoce Canales", "Meet Channels"),
+                LauncherInterface.Spiral => T("Conoce Espiral", "Meet Spiral"),
                 _ => T("Conoce la Cuadrícula", "Meet the Grid")
             }, 42, 700, line: 54, wrap: true, align: HorizontalAlignment.Center, name: "TutorialTitle");
             column.AddChild(run.Heading);
@@ -513,6 +514,7 @@ public partial class ProfilesScreen
                 LauncherInterface.Shelf => T("Recorre los estantes y sus cajas. Prueba a moverte dos veces.", "Go along the shelves and their boxes. Try moving twice."),
                 LauncherInterface.Panel => T("Cada círculo es un juego y cada grupo, una plataforma. Prueba a moverte dos veces.", "Each circle is a game and each group a platform. Try moving twice."),
                 LauncherInterface.Wii => T("Cada cuadro es un canal: los cuatro primeros son de PRISM y los demás, tus juegos. Prueba a moverte dos veces.", "Each square is a channel: the first four are PRISM's and the rest are your games. Try moving twice."),
+                LauncherInterface.Spiral => T("Tus juegos, con el disco del elegido girando al lado. Prueba a moverte dos veces.", "Your games, with the disc of the chosen one spinning beside them. Try moving twice."),
                 LauncherInterface.Xmb => T("Recorre las categorías y lo que tienen. Prueba a moverte dos veces.", "Go along the categories and what they hold. Try moving twice."),
                 _ => T("Recorre los juegos. Prueba a moverte dos veces.", "Go along the games. Try moving twice.")
             }),

@@ -15,6 +15,8 @@ public enum StyleScope
     Panel,
     /// <summary>The menu of the Wii: white plastic, grey words and light blue.</summary>
     Wii,
+    /// <summary>«Espiral», in the manner of the Dreamcast: a light sky, white strips and blue ink.</summary>
+    Spiral,
 
     /// <summary>Universal menus and windows, inspired by the PlayStation 5, the same over every interface (final design: R2).</summary>
     Universal,
@@ -60,6 +62,8 @@ public static class LauncherStyles
             new Color("#c6ce1e"), new Color("#04200a"), 2, new Color(0, 0, 0, 0), new Color("#a6f05a"), 20, true),
         [StyleScope.Wii] = new(StyleScope.Wii, new Color("#ececee"), new Color("#4a4d52"), new Color("#5c6067"), new Color("#1b7fa3"),
             new Color("#34beed"), new Color("#ffffff"), 22, new Color(0, 0, 0, 0), new Color("#5c6067"), 20, false),
+        [StyleScope.Spiral] = new(StyleScope.Spiral, new Color("#a9c0ec"), new Color("#34406a"), new Color("#4a5788"), new Color("#c05a08"),
+            new Color("#f08a1c"), new Color("#ffffff"), 26, new Color(0, 0, 0, 0), new Color("#34406a"), 20, false),
         [StyleScope.Universal] = new(StyleScope.Universal, new Color("#0d1117"), new Color("#ffffff"), new Color("#b4bcc8"), new Color("#ffffff"),
             new Color("#2f6fed"), new Color(0.08f, 0.09f, 0.12f, 0.96f), 18, new Color(0, 0, 0, 0.35f), new Color("#ffffff"), 18, false),
         // R8: near-black with warm greys and a coral accent, soft corners; not the Grid's blue.
@@ -79,6 +83,7 @@ public static class LauncherStyles
         ProjectLauncher.Core.LauncherInterface.Xmb => StyleScope.Xmb,
         ProjectLauncher.Core.LauncherInterface.Panel => StyleScope.Panel,
         ProjectLauncher.Core.LauncherInterface.Wii => StyleScope.Wii,
+        ProjectLauncher.Core.LauncherInterface.Spiral => StyleScope.Spiral,
         _ => StyleScope.Grid
     };
 

@@ -326,6 +326,8 @@ public sealed class MetadataTests : IDisposable
             using (var legacy = connection.CreateCommand())
             {
                 legacy.CommandText = """
+                    ALTER TABLE profiles DROP COLUMN spiral_tutorial;
+                    DROP TABLE spiral_preferences;
                     ALTER TABLE profiles DROP COLUMN interface_all;
                     ALTER TABLE profiles DROP COLUMN interface_first;
                     ALTER TABLE profiles DROP COLUMN wii_tutorial;

@@ -86,6 +86,13 @@ Licencias consultadas en la API de Commons el 2026-12-09.
 - Son efectos y música de Nintendo: la licencia del repositorio no acredita permiso sobre ellos. Quedan fuera de Git, en `build/personal-wii`; `Package.ps1` copia la carpeta junto al ejecutable cuando existe. El launcher no los descarga y usa sonidos propios si faltan.
 - Antes de distribuir, excluir `personal-wii` y reevaluar el nombre «Wii» y la forma del menú. Los dibujos son propios, hechos a semejanza del original.
 
+## 2 quater. Sonidos originales de la Dreamcast (interfaz Espiral)
+
+- **Autorización:** el usuario los quiere incluidos en su instalación personal, como los de Canales (2026-12-25).
+- Procedencia: ocho WAV de `app/src/themes/dreamcast-bios/assets/sounds/` de [josegonzalez/cfw-ui-mockups](https://github.com/josegonzalez/cfw-ui-mockups/tree/b80bb43ac5b2542d8bb8b23ec597e6cfd0da17e8/app/src/themes/dreamcast-bios/assets/sounds) (commit b80bb43), descargados el 2026-12-25 sin cambios. El repositorio dice que salen de la BIOS 1.01d; no se han contrastado con una consola.
+- Son efectos de Sega: el repositorio no acredita permiso sobre ellos. Quedan fuera de Git, en `build/personal-spiral`; `Package.ps1` copia la carpeta junto al ejecutable cuando existe. El launcher no los descarga y usa tonos propios si faltan.
+- Antes de distribuir, excluir `personal-spiral` y reevaluar el parecido del menú y de la tarjeta. Los dibujos son propios, hechos a semejanza del original, sin el logotipo de la consola.
+
 ## 3. Tipografía
 
 Share, la letra del Panel X, también es SIL OFL 1.1 y se incluye (`licenses/OFL-1.1-Share.txt`).

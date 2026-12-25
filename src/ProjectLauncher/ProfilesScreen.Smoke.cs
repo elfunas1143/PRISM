@@ -505,7 +505,7 @@ public partial class ProfilesScreen
             gridWindow.Size = new Vector2I(1280, 720);
             await Until(() => GetViewportRect().Size == new Vector2(1280, 720), "the Grid checks run in a 1280 × 720 window");
             // A run by parts that skips an interface's own part finds its tutorial done, as the complete run would.
-            foreach (var type in new[] { LauncherInterface.Shelf, LauncherInterface.Xmb, LauncherInterface.Panel, LauncherInterface.Wii })
+            foreach (var type in new[] { LauncherInterface.Shelf, LauncherInterface.Xmb, LauncherInterface.Panel, LauncherInterface.Wii, LauncherInterface.Spiral })
                 if (!Part(type.ToString()))
                     _store.CompleteTutorial(profile.Id, type);
             if (Part("GridPagination")) await CheckGridPagination();
@@ -535,9 +535,11 @@ public partial class ProfilesScreen
             if (Part("XmbR6")) await CheckXmbR6();
             if (Part("Panel")) await CheckPanel();
             if (Part("Wii")) await CheckWii();
+            if (Part("Spiral")) await CheckSpiral();
             if (Part("Music")) await CheckMusic();
             if (Part("XmbMusic")) await CheckXmbMusic();
             if (Part("PanelPlayer")) await CheckPanelPlayer();
+            if (Part("SpiralPlayer")) await CheckSpiralPlayer();
             if (Part("StrayBackdrop")) await CheckStrayBackdrop();
             if (Part("YouTubeMusic")) await CheckYouTubeMusic();
             // The Shelf checks measure the digital booklet of the PC game, no longer the PC default (2026-12-18).
@@ -3003,6 +3005,7 @@ public partial class ProfilesScreen
                     (LauncherInterface.Shelf, ["Manual"]),
                     (LauncherInterface.Xmb, [T("Logotipo", "Logo"), T("Tarjeta", "Card"), T("Fondo", "Background"), T("Música", "Music")]),
                     (LauncherInterface.Panel, [T("Icono", "Icon")]),
+                    (LauncherInterface.Spiral, [T("Icono", "Icon")]),
                     (LauncherInterface.Wii, [T("Icono", "Icon"), T("Logotipo", "Logo"), T("Fondo", "Background"), T("Música", "Music")])
                 })
                 {
@@ -3521,6 +3524,201 @@ public partial class ProfilesScreen
             _store.UpdateSettings(profile.Id, settings);
             profile = _store.GetActiveProfile()!;
             // The checks that follow start at the XMB.
+            ShowXmb(profile);
+            await Frame();
+        }
+
+        // 2026-12-25: «Espiral», walked with the controller.
+        async Task CheckSpiral()
+        {
+            var profile = _store.GetActiveProfile()!;
+            var settings = profile.Settings;
+            _store.UpdateSettings(profile.Id, settings with { Interfaces = LauncherInterface.All, Display = new DisplayPreferences(100, false, false, 60) });
+            profile = _store.GetActiveProfile()!;
+            var before = _database.Spiral.GetPreferences(profile.Id);
+            var game = _library.ListByPlatform("Windows").Single();
+            var (confirm, back, card) = ((JoyButton)_controls.Confirm, (JoyButton)_controls.Back, _gridJumpButton == GridJumpButton.R3 ? JoyButton.RightStick : JoyButton.LeftStick);
+            async Task On(string page, string message)
+            {
+                await Until(() => _spiral?.PageName == page && _spiral.Settled && _spiral.Canvas.Keys.Any(), $"{message} ({_spiral?.PageName})");
+                await Frame();
+                await Frame();
+            }
+            async Task At(string page, Func<SpiralDeck, SpiralPage>? open, string? choose = null)
+            {
+                ShowSpiral(profile, new([deck => new SpiralMain(deck), .. open is null ? Array.Empty<Func<SpiralDeck, SpiralPage>>() : [open]]));
+                await On(page, $"{page} opens");
+                if (choose is not null)
+                {
+                    _spiral!.Canvas.Choose(choose);
+                    await Frame();
+                }
+            }
+            ShowSpiral(profile);
+            await FinishTutorial(profile, LauncherInterface.Spiral, keyboardFirst: false);
+            if (Directory.Exists(SpiralSounds.PersonalFolder))
+                Require(SpiralSounds.Known.All(name => SpiralSounds.Load(name) is not null), "every original sound of the console is there and Godot reads it"
+                    + $" ({string.Join(", ", SpiralSounds.Known.Where(name => SpiralSounds.Load(name) is null))})");
+
+            // The menu: its five options, and the clock in the middle.
+            await At(nameof(SpiralMain), null, "play");
+            Require(_interfaceBrowser?.Name == "SpiralBrowser" && SpiralIcon("play") is not null && SpiralIcon("films") is not null, "Espiral opens at its menu, with its drawings");
+            foreach (var (way, to) in new[] { (JoyButton.DpadRight, "settings"), (JoyButton.DpadRight, "music"), (JoyButton.DpadDown, "films"), (JoyButton.DpadLeft, "settings"), (JoyButton.DpadLeft, "file"), (JoyButton.DpadUp, "play"), (JoyButton.DpadUp, "card") })
+            {
+                await Tap(way);
+                Require(_spiral!.Canvas.Selected == to, $"{way} goes to {to} ({_spiral.Canvas.Selected})");
+            }
+            foreach (var (key, page) in new[] { ("play", nameof(SpiralGames)), ("music", nameof(SpiralMusic)), ("file", nameof(SpiralFile)), ("films", nameof(SpiralFilms)), ("settings", nameof(SpiralSettings)) })
+            {
+                await At(nameof(SpiralMain), null, key);
+                await Tap(confirm);
+                await On(page, $"{key} opens its window");
+                await Tap(back);
+                await On(nameof(SpiralMain), "Back returns to the menu");
+                Require(_spiral!.Canvas.Selected == key && _spiral.Sounds!.LastCue == WiiCue.Back, "Back sounds and returns to the same option");
+            }
+
+            // What is chosen in Archivo is the same in every window, and the card opens large from them.
+            await At(nameof(SpiralFile), deck => new SpiralFile(deck), "mode3");
+            await Tap(confirm);
+            Require(_spiral!.Card.Mode == SpiralCardMode.Minigame && _database.Spiral.GetPreferences(profile.Id).Mode == SpiralCardMode.Minigame, "Archivo chooses what the card does and keeps it");
+            foreach (var (page, open) in new (string, Func<SpiralDeck, SpiralPage>?)[] { (nameof(SpiralMain), null), (nameof(SpiralGames), deck => new SpiralGames(deck)), (nameof(SpiralMusic), deck => new SpiralMusic(deck)), (nameof(SpiralSettings), deck => new SpiralSettings(deck)) })
+            {
+                await At(page, open);
+                Require(_spiral!.Card.Mode == SpiralCardMode.Minigame && _spiral.CardOpens && _spiral.Canvas.Keys.Contains("card"), $"the card of the corner keeps its mode in {page}");
+                await Tap(card);
+                await On(nameof(SpiralBig), $"the stick button sees the card large over {page}");
+                await Tap(back);
+                await On(page, "Back closes the large card");
+            }
+            await At(nameof(SpiralFilms), deck => new SpiralFilms(deck));
+            Require(_spiral!.CardHere && !_spiral.CardOpens, "the trailers show the card but do not open it");
+            await Tap(card);
+            Require(_spiral.PageName == nameof(SpiralFilms), "the card does not open over the trailers");
+            await At(nameof(SpiralMain), null, "card");
+            await Tap(confirm);
+            await On(nameof(SpiralBig), "the card of the corner is pressed");
+            await Tap(confirm);
+            Require(!_spiral!.Card.Over, "A starts the minigame");
+            await Until(() => _spiral.Card.Over, "the pet trips when nobody jumps");
+
+            // The library: the stick chooses, the filter changes and a game is launched.
+            ShowSpiral(profile, SpiralGamesAt(game.Id));
+            await On(nameof(SpiralGames), "the library opens");
+            Require(_spiral!.Page.Game?.Id == game.Id && _spiral.Canvas.Selected.StartsWith('t'), "it opens at the game asked for");
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+            await On(nameof(SpiralSheet), "the options button opens those of the game");
+            bool liked = _library.GetPersonalDetails(profile.Id, game.Id).Favorite;
+            _spiral.Canvas.Choose("favourite");
+            await Tap(confirm);
+            Require(_library.GetPersonalDetails(profile.Id, game.Id).Favorite != liked, "a game is marked as favourite");
+            await Tap(confirm);
+            await Tap(back);
+            await On(nameof(SpiralGames), "Back returns to the library");
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await Until(() => UniversalMenuOpen, "the side menu opens over Espiral");
+            Require(_menu!.Skin == EditSkin.Spiral, "the side menu has the look of Espiral");
+            await Tap(back);
+            await Until(() => _windowLayer.Count == 0, "Back closes the side menu");
+            _spiral!.Canvas.Choose("file");
+            await Frame();
+            await Tap(confirm);
+            await On(nameof(SpiralFile), "Archivo opens from the library");
+            Require(_spiral!.CardGame?.Id == game.Id && _spiral.Card.Mode == SpiralCardMode.Game, "with the game that was chosen");
+
+            // Settings: seen at once, thrown away with Back and kept with Save.
+            var kept = _database.Spiral.GetPreferences(profile.Id);
+            await At(nameof(SpiralSettings), deck => new SpiralSettings(deck), "row0");
+            await Tap(JoyButton.DpadRight);
+            Require(_spiral!.Look.Colour == SpiralColour.Pink && _database.Spiral.GetPreferences(profile.Id) == kept, "a colour is seen before keeping it");
+            await Tap(back);
+            await On(nameof(SpiralMain), "Back leaves the settings");
+            Require(_spiral.Look == kept, "Back throws the changes away");
+            await At(nameof(SpiralSettings), deck => new SpiralSettings(deck), "row0");
+            await Tap(JoyButton.DpadRight);
+            _spiral!.Canvas.Choose("save");
+            await Tap(confirm);
+            await On(nameof(SpiralMain), "Save closes the settings");
+            Require(_database.Spiral.GetPreferences(profile.Id).Colour == SpiralColour.Pink, "Save keeps the colour");
+            OpenSettingsDirectly(profile);
+            await PressSettingsRow("SettingsInterfaces");
+            await PressSettingsRow("SettingsInterfaceOptions");
+            await Until(() => _spiral?.PageName == nameof(SpiralSettings) && _menu is null, "the options of Espiral in Settings open its settings");
+
+            ShowSpiral(profile, SpiralGamesAt(game.Id));
+            await On(nameof(SpiralGames), "the library opens again");
+            await Tap(confirm);
+            Require(_spiral!.Sounds!.LastCue == WiiCue.Start, "confirming on a game launches it");
+            await Until(() => FrontInterface()?.Type == LauncherInterface.Spiral && !_gameRunning && !_awaitingReturn, "Espiral comes back after the launch");
+            _database.Spiral.SavePreferences(profile.Id, before);
+            _store.UpdateSettings(profile.Id, settings);
+            profile = _store.GetActiveProfile()!;
+            // The checks that follow start at the XMB.
+            ShowXmb(profile);
+            await Frame();
+        }
+
+        // The players of Espiral; the records come from the music checks and the video is made here.
+        async Task CheckSpiralPlayer()
+        {
+            var profile = _store.GetActiveProfile()!;
+            _store.CompleteTutorial(profile.Id, LauncherInterface.Spiral);
+            var (confirm, back) = ((JoyButton)_controls.Confirm, (JoyButton)_controls.Back);
+            async Task On(string page, string message) => await Until(() => _spiral?.PageName == page && _spiral.Settled && _spiral.Canvas.Keys.Any(), $"{message} ({_spiral?.PageName})");
+            async Task Pick(string key)
+            {
+                await Until(() => _spiral!.Canvas.Keys.Contains(key), $"{key} is on the page");
+                _spiral!.Canvas.Choose(key);
+                await Frame();
+            }
+            _music.Stop();
+            _music.Queue.Clear();
+            var full = _database.Music.Albums().MaxBy(item => item.TrackCount)!;
+            ShowSpiral(profile, new([deck => new SpiralMain(deck), deck => new SpiralMusic(deck, "album" + full.Id)]));
+            await On(nameof(SpiralMusic), "the player opens");
+            await Pick("song0");
+            await Tap(confirm);
+            Require(_music.Track?.Id == _database.Music.Tracks(full.Id)[0].Id, "a song plays from the list");
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+            await On(nameof(SpiralSheet), "a song has its options");
+            int waiting = _music.Queue.Tracks.Count;
+            await Pick("add");
+            await Tap(confirm);
+            await On(nameof(SpiralMusic), "the song is added and the player is back");
+            Require(_music.Queue.Tracks.Count == waiting + 1, "the song waits in the queue");
+            await Pick("volume");
+            int volume = _music.Volume;
+            await Tap(volume > 50 ? JoyButton.DpadLeft : JoyButton.DpadRight);
+            Require(Math.Abs(_music.Volume - volume) == 5, "left and right change the volume");
+            _music.SetVolume(volume);
+            await Pick("tab2");
+            await Tap(confirm);
+            await Pick("cover");
+            await Tap(confirm);
+            await On(nameof(SpiralSheet), "the queue has its options");
+            await Pick("clear");
+            await Tap(confirm);
+            await On(nameof(SpiralMusic), "the player is back");
+            Require(!_music.Active && _music.Queue.Tracks.Count == 0, "the queue is emptied");
+
+            string trailer = Path.Combine(_dataDirectory, "spiral-trailer.avi");
+            SyntheticVideo.WriteAvi(trailer, 160, 90, 12, 20, audio: true);
+            var game = _library.ListAll(profile.Id)[0];
+            _database.Videos.AddLocal(game.Id, trailer, VideoKind.Trailer);
+            var video = _database.Videos.List(game.Id)[^1];
+            ShowSpiral(profile, new([deck => new SpiralMain(deck), deck => new SpiralFilms(deck, video.Id, play: true)]));
+            await On(nameof(SpiralFilms), "the trailers open");
+            await Until(() => _video.Playing && _video.PositionMs > 0, "the trailer plays");
+            await Pick("full");
+            await Tap(confirm);
+            var films = (SpiralFilms)_spiral!.Page;
+            Require(films.Whole && _video.Playing && !_spiral.CardHere, "the trailer fills the screen and goes on, without the card");
+            await Tap(back);
+            Require(!films.Whole && _spiral.PageName == nameof(SpiralFilms) && _video.Active, "Back leaves the full screen and the trailer goes on");
+            await Tap(back);
+            await On(nameof(SpiralMain), "Back leaves the trailers");
+            Require(!_video.Active, "leaving stops the trailer");
+            _database.Videos.Remove(video.Id);
             ShowXmb(profile);
             await Frame();
         }
@@ -4984,7 +5182,7 @@ public partial class ProfilesScreen
             foreach (var (type, show) in new (LauncherInterface, Action)[]
             {
                 (LauncherInterface.Grid, () => ShowGrid(profile)), (LauncherInterface.Shelf, () => ShowShelf(profile)), (LauncherInterface.Xmb, () => ShowXmb(profile)),
-                (LauncherInterface.Panel, () => ShowPanel(profile)), (LauncherInterface.Wii, () => ShowWii(profile))
+                (LauncherInterface.Panel, () => ShowPanel(profile)), (LauncherInterface.Wii, () => ShowWii(profile)), (LauncherInterface.Spiral, () => ShowSpiral(profile))
             })
             {
                 show();
@@ -5022,7 +5220,7 @@ public partial class ProfilesScreen
                     $"the universal menu hides the suspended community content and performance monitor in {type}");
                 Require(_windowLayer.Active == menu, $"the menu is the active window in {type}");
                 // 2026-12-23: the menu has the look of each interface; high contrast keeps the universal one.
-                EditSkin own = type switch { LauncherInterface.Shelf => EditSkin.Shelf, LauncherInterface.Xmb => EditSkin.Xmb, LauncherInterface.Panel => EditSkin.Panel, LauncherInterface.Wii => EditSkin.Wii, _ => EditSkin.Grid };
+                EditSkin own = type switch { LauncherInterface.Shelf => EditSkin.Shelf, LauncherInterface.Xmb => EditSkin.Xmb, LauncherInterface.Panel => EditSkin.Panel, LauncherInterface.Wii => EditSkin.Wii, LauncherInterface.Spiral => EditSkin.Spiral, _ => EditSkin.Grid };
                 Require(_menu.Skin == (_display.HighContrast ? null : own), $"the side menu has the look of {type} ({_menu.Skin})");
                 await Tap(LauncherInput.Button(ShortcutAction.Search));
                 Require(_interfaceBrowser == browser && Dialog("UniversalMenu").Visible, $"the search shortcut does not act under the universal menu in {type}");

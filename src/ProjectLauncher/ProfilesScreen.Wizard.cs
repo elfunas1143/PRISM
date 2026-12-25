@@ -41,6 +41,7 @@ public partial class ProfilesScreen
         LauncherInterface.Shelf => T("Tus cajas en estantes 3D: tómalas, ábrelas e inspecciónalas.", "Your boxes on 3D shelves: take them, open them and inspect them."),
         LauncherInterface.Panel => T("El panel verde de la primera Xbox: orbe, barras y cada juego en un círculo.", "The green dashboard of the first Xbox: orb, bars and each game in a circle."),
         LauncherInterface.Wii => T("Los canales de la Wii: cada juego se anima en su cuadro y se abre en grande.", "The channels of the Wii: each game moves in its square and opens large."),
+        LauncherInterface.Spiral => T("El menú de la Dreamcast: iconos que flotan, discos y una tarjeta con su propia pantalla.", "The menu of the Dreamcast: floating icons, discs and a memory card with a screen of its own."),
         LauncherInterface.Xmb => T("Categorías en horizontal y elementos en vertical, con música y vídeo.", "Categories across and items down, with music and video."),
         _ => T("Tus juegos en mosaicos, con la presentación del seleccionado. Estilo consola actual.", "Your games as tiles, with the selected one presented. A modern console style.")
     };

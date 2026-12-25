@@ -135,10 +135,10 @@ public sealed class ProfileStore
 
     private static SqliteCommand TutorialCommand(SqliteConnection connection, long profileId, LauncherInterface launcherInterface, string sql, string own)
     {
-        if (launcherInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb or LauncherInterface.Panel or LauncherInterface.Wii))
+        if (launcherInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb or LauncherInterface.Panel or LauncherInterface.Wii or LauncherInterface.Spiral))
             throw new ArgumentOutOfRangeException(nameof(launcherInterface));
         // The table of tutorials only accepts the first three interfaces; the newer ones have a column each.
-        string? column = launcherInterface switch { LauncherInterface.Panel => "panel_tutorial", LauncherInterface.Wii => "wii_tutorial", _ => null };
+        string? column = launcherInterface switch { LauncherInterface.Panel => "panel_tutorial", LauncherInterface.Wii => "wii_tutorial", LauncherInterface.Spiral => "spiral_tutorial", _ => null };
         var command = new SqliteCommand(column is null ? sql : string.Format(System.Globalization.CultureInfo.InvariantCulture, own, column), connection);
         command.Parameters.AddWithValue("$profile", profileId);
         if (column is null)

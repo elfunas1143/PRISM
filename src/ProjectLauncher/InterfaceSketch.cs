@@ -74,6 +74,18 @@ public partial class InterfaceSketch : Control
                     DrawRect(new Rect2(size.X * 0.52f, size.Y * (0.18f + index * 0.17f), size.X * 0.4f, size.Y * 0.1f), index == 0 ? _accent : faint);
                 break;
             }
+            case LauncherInterface.Spiral:
+            {
+                // The white strip, and the four floating choices around a small one.
+                DrawRect(new Rect2(0, size.Y * 0.08f, size.X, size.Y * 0.09f), faint);
+                foreach (var (x, y) in new[] { (0.3f, 0.38f), (0.7f, 0.38f), (0.3f, 0.74f), (0.7f, 0.74f), (0.5f, 0.56f) })
+                {
+                    float round = size.Y * (x == 0.5f ? 0.06f : 0.1f);
+                    DrawCircle(new Vector2(size.X * x, size.Y * y), round, x < 0.5f && y < 0.5f ? _accent : faint);
+                    DrawRect(new Rect2(size.X * x - round * 1.2f, size.Y * y + round * 1.25f, round * 2.4f, round * 0.45f), x < 0.5f && y < 0.5f ? _accent : faint);
+                }
+                break;
+            }
             case LauncherInterface.Wii:
             {
                 // The channels over the bar that dips in the middle.

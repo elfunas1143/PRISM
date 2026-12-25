@@ -7,7 +7,7 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 
 ## Principios generales (U)
 
-- Las cinco interfaces (Cuadrícula, Librero 3D, XMB, Panel X, Canales) ocupan toda la ventana, sin recuadros grises, márgenes genéricos ni barra superior de navegación (D-R1-03). Cada una tiene su propia identidad visual, navegación, animaciones y sonidos.
+- Las seis interfaces (Cuadrícula, Librero 3D, XMB, Panel X, Canales, Espiral) ocupan toda la ventana, sin recuadros grises, márgenes genéricos ni barra superior de navegación (D-R1-03). Cada una tiene su propia identidad visual, navegación, animaciones y sonidos.
 - Comparten datos y sistemas: biblioteca, metadatos, proveedores, ejecución, emuladores, música, tráilers, descargas, almacenamiento, estadísticas, configuración y recursos.
 - Componentes universales, iguales en las tres: menú universal, configuración, opciones del juego, buscador, teclado virtual, administrador de recursos, descargas, confirmaciones, estadísticas y perfiles.
 - Todo se usa con mando, teclado y ratón. Indicaciones de controles permanentes, discretas, contextuales (solo del contexto activo) y con el estilo de cada interfaz.
@@ -194,6 +194,17 @@ Donde contradigan a otros apartados, mandan estas.
 - **Mando en Editar canal (instrucción del usuario, 2026-12-25):** una cosa debajo de otra. Arriba y abajo cambian de fila; izquierda y derecha cambian el valor de la barra elegida, que enseña su valor y sus flechas.
 - **Canal Música completo (instrucción del usuario, 2026-12-25):** discos y playlists, lista de canciones, cola, opciones de cada canción y botones multimedia (aleatorio, anterior, reproducir, siguiente, repetir, posición y volumen).
 - **Colecciones:** hay un cuadro por plataforma; una colección del usuario que solo filtra por plataforma no aparece, como en el Librero y la XMB (instrucción del usuario, 2026-12-25).
+
+## Espiral (fiel al menú de la Dreamcast; instrucción del usuario, 2026-12-25)
+
+- **Nombre (instrucción del usuario):** «Espiral», «Spiral» en inglés y en el código.
+- Réplica lo más exacta posible, según el lienzo del usuario (https://claude.ai/artifact/UitEkZ2ShJqCTqA2mVpcWg): Jugar, Música, Archivo, Tráileres y Ajustes sobre un cielo que se mueve, con la franja blanca del título y la fecha.
+- **La tarjeta (instrucción del usuario):** en Archivo se elige qué hace (reloj, partida, mascota, minijuego o música) y hace eso mismo en la esquina de todas las ventanas; no cambia según la pantalla. Se selecciona, o se pulsa L3 / F6, para verla en grande con sus botones, en todas menos en Tráileres. Archivo no lleva cuadrícula de portadas: el usuario la quitó del lienzo.
+- En la esquina, el minijuego se juega solo; en grande, lo juega el usuario y se guarda su récord.
+- **Música (instrucción del usuario):** la portada del disco, cuadrada, y no un CD.
+- **Tráileres (instrucción del usuario):** botón de pantalla completa; también se entra pulsando el vídeo. Ahí los controles se esconden solos y no se ve la tarjeta. Atrás sale de pantalla completa.
+- **Ajustes solo personaliza la interfaz (instrucción del usuario):** color, dibujo y movimiento del fondo, icono, lugar y color de la tarjeta, reloj, sonidos y arranque. Se ve al momento; Guardar conserva y Atrás descarta. Editar interfaz abre esta pantalla.
+- **Sonidos originales, incluidos con el programa y nunca descargados desde él (instrucción del usuario).** El arranque suena al llegar a la interfaz, no al volver de una ventana, y cede ante la música, los vídeos y los juegos. El menú de la consola no tiene música.
 - Las ventanas y el buscador usan las formas claras de la Cuadrícula con los colores de la Wii. En las páginas con botones hasta el borde (editar canal) no se muestra la barra de ayuda.
 
 ## Cajas, discos, cartuchos y manuales (R4)
@@ -309,7 +320,7 @@ La referencia técnica está en `docs/VINYL_SEARCH.md`.
 - Diseño moderno inspirado en PS5; resultados en cuadrículas con ampliación y vista previa; pestañas por tipo de recurso adaptadas al modelo físico; comparación actual/nuevo con confirmación antes de reemplazar; importación local.
 - **Navegación y vista de versiones (instrucción del usuario, 2026-12-18):**
   - Las pestañas de un juego van en dos niveles: grupos Caja, Soportes, Pantalla y Más (`ResourceCatalog.Group`), y debajo las pestañas del grupo. LB/RB (Q/E, RePág/AvPág) recorren todas las pestañas; LT/RT (A/D) pasan al primer grupo siguiente o anterior. Los glifos del dispositivo en uso y el contador «n / total» flanquean la fila. Sin pestaña de capturas.
-  - Filtro «Interfaz» (instrucción del usuario, 2026-12-24): Todas, Cuadrícula, Librero, XMB, Panel X o Canales (`ResourceCatalog.ShownIn`); la interfaz activa lleva «(En uso)». Se recuerda durante la sesión. Las cinco ofrecen Conjuntos, las partes de la caja y el disco (`IsCasePart`), dibujen o no la caja 3D. Además: Cuadrícula, icono, logo y fondo; Librero, manual; XMB, logo, tarjeta, fondo y música; Panel X, icono; Canales, icono, logo, fondo y música. Banda sonora y Formato y estante, siempre. Las descargas siguen la misma regla (`ResourceStore.Uses`): el icono es de la Cuadrícula, el Panel X y el Menú Wii; la tarjeta, de la XMB; y el fondo, de la Cuadrícula, la XMB y el Menú Wii.
+  - Filtro «Interfaz» (instrucción del usuario, 2026-12-24): Todas, Cuadrícula, Librero, XMB, Panel X, Canales o Espiral (`ResourceCatalog.ShownIn`); la interfaz activa lleva «(En uso)». Se recuerda durante la sesión. Las seis ofrecen Conjuntos, las partes de la caja y el disco (`IsCasePart`), dibujen o no la caja 3D. Además: Cuadrícula, icono, logo y fondo; Librero, manual; XMB, logo, tarjeta, fondo y música; Panel X y Espiral, icono; Canales, icono, logo, fondo y música. Banda sonora y Formato y estante, siempre. Las descargas siguen la misma regla (`ResourceStore.Uses`): el icono es de la Cuadrícula, el Panel X, Canales y Espiral; la tarjeta, de la XMB; y el fondo, de la Cuadrícula, la XMB y el Menú Wii.
   - Cada pestaña marca su estado: falta (anillo ámbar), tiene imagen y, en álbumes, automática o elegida por el usuario.
   - La pantalla tapa la barra de indicaciones, así que la repite al pie.
   - Columna izquierda: la imagen en uso, «Desde un archivo…» (explorador propio y luego la comparación), «Quitar» y «Editar, dividir…» en fila secundaria, y «Versión seleccionada» con la versión enfocada, su tamaño y su proveedor.

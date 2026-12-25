@@ -12,7 +12,7 @@ public partial class ProfilesScreen
 
     /// <summary>The look of the menu being built: the interface's own, or null for the universal one.</summary>
     private EditSkin? _menuSkin;
-    private bool _menuGrid => _menuSkin is EditSkin.Grid or EditSkin.Wii;
+    private bool _menuGrid => _menuSkin is EditSkin.Grid or EditSkin.Wii or EditSkin.Spiral;
 
     /// <summary>A pill of the menu (Cambiar de usuario, Escritorio, Salir): in the Grid, white with dark text.</summary>
     private Button MenuPill(string name, string label, string icon)
@@ -128,7 +128,7 @@ public partial class ProfilesScreen
                 EditSkin.Panel => MusicBox(new Color(EditKit.PanelLime, 0.07f), 2, new Color(EditKit.PanelLime, 0.4f), 1, MenuPx(6)),
                 EditSkin.Xmb => MusicBox(new Color(1, 1, 1, 0.05f), 0, new Color(1, 1, 1, 0.12f), 0, MenuPx(6)),
                 EditSkin.Wii => MusicBox(GridKit.Card, MenuPx(18), GridKit.Glow, 2, MenuPx(6)),
-                EditSkin.Grid when GridKit.Palette.Own => MusicBox(new Color(GridKit.Accent, 0.14f), MenuPx(14), GridKit.Line, 1, MenuPx(6)),
+                EditSkin.Grid or EditSkin.Spiral when GridKit.Palette.Own => MusicBox(new Color(GridKit.Accent, 0.14f), MenuPx(14), GridKit.Line, 1, MenuPx(6)),
                 _ => MusicBox(tint, MenuPx(14), new Color(1, 1, 1, 0.07f), 1, MenuPx(6))
             });
             menu.Rows.AddChild(card);
@@ -298,7 +298,7 @@ public partial class ProfilesScreen
         var circle = new Panel { Name = "UniversalMenuAvatar", MouseFilter = Control.MouseFilterEnum.Ignore };
         var round = new StyleBoxFlat { BgColor = picture is null ? AvatarColor(profile.Name) : new Color(1, 1, 1, 0.08f), AntiAliasing = true };
         round.SetCornerRadiusAll(size / 2);
-        round.BorderColor = _display.HighContrast ? Colors.Yellow : _menuSkin switch { EditSkin.Shelf => EditKit.ShelfBrass, EditSkin.Xmb => new Color(1, 1, 1, 0.85f), EditSkin.Panel => EditKit.PanelLime, EditSkin.Grid or EditSkin.Wii => GridKit.Tone(LibraryAccent), _ => LibraryAccent };
+        round.BorderColor = _display.HighContrast ? Colors.Yellow : _menuSkin switch { EditSkin.Shelf => EditKit.ShelfBrass, EditSkin.Xmb => new Color(1, 1, 1, 0.85f), EditSkin.Panel => EditKit.PanelLime, EditSkin.Grid or EditSkin.Wii or EditSkin.Spiral => GridKit.Tone(LibraryAccent), _ => LibraryAccent };
         round.SetBorderWidthAll(Math.Max(2, size / 24));
         round.SetExpandMarginAll(Math.Max(3, size / 16));
         circle.AddThemeStyleboxOverride("panel", round);

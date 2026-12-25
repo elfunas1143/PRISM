@@ -427,6 +427,7 @@ public partial class ProfilesScreen
             case "XmbBrowser": ShowXmb(profile); break;
             case "PanelBrowser": ShowPanel(profile); break;
             case "WiiBrowser": ShowWii(profile); break;
+            case "SpiralBrowser": ShowSpiral(profile); break;
         }
     }
 

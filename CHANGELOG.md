@@ -24,8 +24,17 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - En el Canal Música ves tus discos y playlists, sus canciones y la cola, con todos los botones de reproducción.
 - Puedes cambiar el color, el fondo, el reloj, la animación, los sonidos y la manita.
 
+### Espiral, la sexta interfaz
+- Nueva interfaz inspirada en el menú de la Dreamcast: cinco iconos sobre un cielo de ondas para jugar, oír música, ver tráileres, abrir Archivo y cambiar los ajustes.
+- Tus juegos aparecen en una cuadrícula y el elegido gira a su lado como un disco.
+- En Archivo eliges qué hace la tarjeta: reloj, horas de un juego, mascota, minijuego o música. La tarjeta se queda en la esquina de todas las ventanas haciendo eso.
+- Puedes ver la tarjeta en grande desde cualquier ventana, menos la de tráileres, y jugar al minijuego.
+- El reproductor de música muestra la portada del disco, sus canciones, las playlists y la cola.
+- Los tráileres se pueden ver a pantalla completa.
+- Puedes cambiar el color, el dibujo y el movimiento del fondo, la tarjeta, el reloj y los sonidos.
+
 ### Recursos
-- Al ver solo las partes de una interfaz, las cinco muestran toda la caja (portada, contraportada, lomo y disco) y ya no aparecen imágenes que esa interfaz no usa.
+- Al ver solo las partes de una interfaz, todas muestran toda la caja (portada, contraportada, lomo y disco) y ya no aparecen imágenes que esa interfaz no usa.
 
 ### Ajustes
 - «Activar o desactivar interfaces» muestra solo las interfaces, sin pasar por los demás pasos del perfil.

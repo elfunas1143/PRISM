@@ -1,6 +1,6 @@
 # Project Launcher user guide
 
-Project Launcher is a game and media launcher for Windows 10 (1809 or later) and Windows 11. It works with a controller, keyboard and mouse, and has five interfaces that share one library: **Grid**, **Shelf**, **XMB**, **Dashboard X** and **Channels**. It is available in Spanish and English. *Versión en español: [USER_GUIDE.md](USER_GUIDE.md) (`GUIA_DE_USUARIO.md` next to the executable).*
+Project Launcher is a game and media launcher for Windows 10 (1809 or later) and Windows 11. It works with a controller, keyboard and mouse, and has six interfaces that share one library: **Grid**, **Shelf**, **XMB**, **Dashboard X**, **Channels** and **Spiral**. It is available in Spanish and English. *Versión en español: [USER_GUIDE.md](USER_GUIDE.md) (`GUIA_DE_USUARIO.md` next to the executable).*
 
 ## 1. Installation
 
@@ -67,9 +67,9 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 - **Notices:** connecting or disconnecting a controller shows a short notice.
 - **While you play:** when another window has the focus (the game you started, for example), the program ignores the controller; it listens again once you are back.
 
-## 4. The five interfaces
+## 4. The six interfaces
 
-In all five interfaces, **Confirm** starts the selected game, **Game options** (Y / O) opens its details, resources and settings, **Inspect** (X / I) shows its box in 3D and **Search** (View / Ctrl+F) opens the search over the interface: games, music and applications with their pictures. Choosing a game returns to the interface with that game selected; Back leaves it as it was.
+In all six interfaces, **Confirm** starts the selected game, **Game options** (Y / O) opens its details, resources and settings, **Inspect** (X / I) shows its box in 3D and **Search** (View / Ctrl+F) opens the search over the interface: games, music and applications with their pictures. Choosing a game returns to the interface with that game selected; Back leaves it as it was.
 
 ### Grid
 
@@ -155,6 +155,15 @@ In all five interfaces, **Confirm** starts the selected game, **Game options** (
 - **Music Channel:** LB / RB change the record, and at the top you choose between **Records** and **Playlists**. **Songs** opens the list and **Queue**, what will play. Y / O on a song opens its options: play next, add to the queue or to a playlist, and favourite.
 - **Customise** (Wii button › Interface settings, or **Edit interface** in the universal menu): **Save** keeps the changes and Back undoes them.
 
+### Spiral
+
+- **Play:** Confirm on a game starts it. LB / RB (Q / E) change the group: all, recent, favourites, collections and platforms. Y / O opens the options of the game.
+- **File:** choose what the card does: clock, game (the hours of a game), pet, minigame or music. That is what it will do in the corner of every window. In **Game**, left and right change the game.
+- **Seeing the card large:** select it, or press L3 / F6, in any window except the trailers. Confirm is its A button: it jumps in the minigame, says hello, or plays and pauses the music.
+- **Music:** at the top choose **Records**, **Playlists** or **Queue**. Confirm on the cover opens the options of the record; Y / O on a song, its own.
+- **Trailers:** the last button, or pressing the video, fills the screen with it. Back returns to the window.
+- **Settings:** the colour and the background, the chosen icon, the card, the clock and the sounds. **Save** keeps the changes and Back undoes them.
+
 ### XMB
 
 - **Browsing:**
@@ -193,7 +202,7 @@ In all five interfaces, **Confirm** starts the selected game, **Game options** (
 - **Physical format:** the format and its size can be changed per game.
 - **Images and 3D model** (game options, in the three interfaces): opens the full-screen resource manager.
   - The tabs show each resource's current image and follow the game's physical format. They are grouped in **Box** (sets, front, back, spine), **Media** (discs, cartridge, manual), **Screen** (icon, logo, card, background) and **More** (music, soundtrack, format and shelf). Switch tabs with LB/RB, Q/E or Page Up/Page Down, and groups with LT/RT or A/D. A dot on each tab says whether it has an image yet.
-  - **All interfaces** keeps only the categories used by the interface you choose; the one you are in says «(In use)». All five show the front cover, the back cover, the spine, the inside and the disc. Besides, the Grid shows the icon, the logo and the background; the Shelf, the manual; the XMB, the logo, the card, the background and the music; Dashboard X, the icon; and Channels, the icon, the logo, the background and the music.
+  - **All interfaces** keeps only the categories used by the interface you choose; the one you are in says «(In use)». All of them show the front cover, the back cover, the spine, the inside and the disc. Besides, the Grid shows the icon, the logo and the background; the Shelf, the manual; the XMB, the logo, the card, the background and the music; Dashboard X and Spiral, the icon; and Channels, the icon, the logo, the background and the music.
   - On the left, **On your shelf**: the image the game uses now, where it came from and its neighbours' spines. As you move through the results, the selected version appears below with its size and provider.
   - On the right, the versions found (the search starts by itself), best match first, with region, type, provider and size. Each provider is a chip with what it found or the problem it had; press one to see only its images. **Filters** (F or the view options button) opens region and type; **Search in** chooses the provider. Choose a version to see it enlarged next to the current one and press **Use this one**; Back returns to the versions. If there was already an image, it asks first. The front and back also offer the full covers found; using one cuts out its side. If you saved a full cover before, applying a front, spine or back removes it, and it warns first. The preview buttons always stay in view. The digital booklet of PC games uses the front cover.
   - **Sets**: applies the front, back, spine and discs of one LaunchBox edition at once.

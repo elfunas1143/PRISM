@@ -129,6 +129,7 @@ public partial class ProfilesScreen
         _xmbHints = null;
         _panelHints = null;
         _wiiHints = null;
+        _spiralHints = null;
         _xmbPlayer = false;
         _gridHoldStart = null;
         _holdStartReady = null;
@@ -182,6 +183,8 @@ public partial class ProfilesScreen
                 "The menu leads to Games, Music, Videos and Settings; in the library, each platform is a group and each game a circle. "),
             LauncherInterface.Wii => T("Cada cuadro es un canal: ábrelo y pulsa Comenzar. Mantén pulsado un canal para moverlo; los hombros cambian de página. ",
                 "Each square is a channel: open it and press Start. Hold a channel to move it; the shoulders change the page. "),
+            LauncherInterface.Spiral => T("El menú lleva a Jugar, Música, Archivo, Tráileres y Ajustes; en Jugar, los hombros cambian de grupo. La tarjeta de la esquina se elige en Archivo. ",
+                "The menu leads to Play, Music, File, Trailers and Settings; in Play, the shoulders change the group. The card in the corner is chosen in File. "),
             _ => T("Muévete entre los juegos para ver su presentación. ", "Move between games to see their presentation. ")
         };
         return specific + T(
@@ -438,6 +441,8 @@ public partial class ProfilesScreen
                 return panel();
             if (context.Type == LauncherInterface.Wii && _wiiHints is { } wii)
                 return wii();
+            if (context.Type == LauncherInterface.Spiral && _spiralHints is { } spiral)
+                return spiral();
             var game = context.SelectedGame();
             if (game is not null)
                 hints.Add(new(confirm, T("Jugar", "Play"), null));
@@ -491,6 +496,8 @@ public partial class ProfilesScreen
         var style = _style;
         if (_wii?.Page.Night == true && style.Scope == StyleScope.Wii && !_display.HighContrast)
             style = style with { Text = new Color("e6e8eb") };
+        if (_spiral?.Dark == true && style.Scope == StyleScope.Spiral && !_display.HighContrast)
+            style = style with { Text = new Color("e8ecff"), HintKey = Colors.White };
         int size = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
         _hintBar.AddThemeConstantOverride("separation", InspectionHintsLook ? _inspectionPrism!.Pi(24) : PrismHintsLook ? _prism!.Pi(25) : XmbHintsLook ? (int)Math.Round(20 * XmbUnit) : style.HintSpacing);
         foreach (var hint in hints)
