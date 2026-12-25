@@ -42,7 +42,7 @@ public partial class ProfilesScreen
     /// <summary>A window with the look of an interface; the Grid's are made by <see cref="CreateGridWindow"/>.</summary>
     private UniversalWindow CreateEditWindow(EditSkin skin, string name, string title, Control? opener, bool live = false, bool side = false)
     {
-        if (skin == EditSkin.Grid)
+        if (skin is EditSkin.Grid or EditSkin.Wii)
             return CreateGridWindow(name, title, opener, live, side);
         var window = CreateUniversalWindow(name, title, opener);
         if (!_display.HighContrast)
@@ -62,6 +62,7 @@ public partial class ProfilesScreen
         ProjectLauncher.Core.LauncherInterface.Shelf => EditSkin.Shelf,
         ProjectLauncher.Core.LauncherInterface.Xmb => EditSkin.Xmb,
         ProjectLauncher.Core.LauncherInterface.Panel => EditSkin.Panel,
+        ProjectLauncher.Core.LauncherInterface.Wii => EditSkin.Wii,
         _ => null
     };
 
@@ -71,6 +72,9 @@ public partial class ProfilesScreen
     /// </summary>
     private UniversalWindow CreateOwnWindow(EditSkin? skin, string name, string title, Control? opener)
     {
+        // White plastic over the Wii menu, as the light windows of the Grid with the console's blue.
+        if (skin == EditSkin.Wii)
+            return CreateGridWindow(name, title, opener);
         if (skin is not (EditSkin.Shelf or EditSkin.Xmb or EditSkin.Panel))
             return CreateUniversalWindow(name, title, opener);
         var window = CreateEditWindow(skin.Value, name, title, opener);

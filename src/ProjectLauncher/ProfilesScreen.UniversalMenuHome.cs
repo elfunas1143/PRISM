@@ -12,7 +12,7 @@ public partial class ProfilesScreen
 
     /// <summary>The look of the menu being built: the interface's own, or null for the universal one.</summary>
     private EditSkin? _menuSkin;
-    private bool _menuGrid => _menuSkin == EditSkin.Grid;
+    private bool _menuGrid => _menuSkin is EditSkin.Grid or EditSkin.Wii;
 
     /// <summary>A pill of the menu (Cambiar de usuario, Escritorio, Salir): in the Grid, white with dark text.</summary>
     private Button MenuPill(string name, string label, string icon)
@@ -70,6 +70,7 @@ public partial class ProfilesScreen
                 button.Pressed += () => RunMenuEntry(menu, page, entry, control);
         }
 
+        bool wii = _menuSkin == EditSkin.Wii;
         // ---- The profile: photo, name and «Cambiar de usuario» ----
         var top = new HBoxContainer { Name = "UniversalMenuProfileLine" };
         top.AddThemeConstantOverride("separation", MenuPx(10));
@@ -91,6 +92,8 @@ public partial class ProfilesScreen
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = Control.MouseFilterEnum.Ignore
         };
         name.AddThemeFontSizeOverride("font_size", MenuPx(24));
+        if (wii)
+            name.AddThemeColorOverride("font_color", Colors.White);
         names.AddChild(name);
         var type = MenuInterface();
         names.AddChild(new Label
@@ -99,6 +102,9 @@ public partial class ProfilesScreen
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             Text = T("Usuario y configuración", "User and settings") + (type is { } shown ? " · " + InterfaceName(shown) : "")
         });
+        // White words on the grey of the HOME menu.
+        if (wii)
+            names.GetChild<Label>(1).AddThemeColorOverride("font_color", new Color("e1e4e8"));
         Wire(user, new MenuEntry("UniversalUser", "settings", T("Usuario y configuración", "User and settings"), MenuStep.Screen, _ => OpenSettingsFromMenu(profile)));
         var swap = MenuPill("UniversalSwitchUser", T("Cambiar de usuario", "Switch user"), "user");
         swap.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -121,6 +127,7 @@ public partial class ProfilesScreen
                 EditSkin.Shelf => MusicBox(new Color(EditKit.ShelfAmber, 0.1f), 7, new Color(EditKit.ShelfBrass, 0.45f), 1, MenuPx(6)),
                 EditSkin.Panel => MusicBox(new Color(EditKit.PanelLime, 0.07f), 2, new Color(EditKit.PanelLime, 0.4f), 1, MenuPx(6)),
                 EditSkin.Xmb => MusicBox(new Color(1, 1, 1, 0.05f), 0, new Color(1, 1, 1, 0.12f), 0, MenuPx(6)),
+                EditSkin.Wii => MusicBox(GridKit.Card, MenuPx(18), GridKit.Glow, 2, MenuPx(6)),
                 EditSkin.Grid when GridKit.Palette.Own => MusicBox(new Color(GridKit.Accent, 0.14f), MenuPx(14), GridKit.Line, 1, MenuPx(6)),
                 _ => MusicBox(tint, MenuPx(14), new Color(1, 1, 1, 0.07f), 1, MenuPx(6))
             });
@@ -229,8 +236,11 @@ public partial class ProfilesScreen
             // The Grid's white cards; the gliding selection still draws the outline.
             var card = flat ? Colors.Transparent : GridKit.Card;
             var edge = flat ? Colors.Transparent : GridKit.Line;
+            // The HOME menu frames its buttons in blue; what lies on the grey keeps its white words when pointed at.
+            if (_menuSkin == EditSkin.Wii && !flat)
+                edge = GridKit.Glow;
             button.AddThemeStyleboxOverride("normal", GridKit.Box(card, radius, flat ? 0 : 1, edge, 0, flat ? 0 : 2));
-            button.AddThemeStyleboxOverride("hover", GridKit.Box(GridKit.Hover, radius, flat ? 0 : 1, edge, 0, flat ? 0 : 2));
+            button.AddThemeStyleboxOverride("hover", GridKit.Box(_menuSkin == EditSkin.Wii && flat ? new Color(1, 1, 1, 0.12f) : GridKit.Hover, radius, flat ? 0 : 1, edge, 0, flat ? 0 : 2));
             button.AddThemeStyleboxOverride("pressed", GridKit.Box(GridKit.Pressed, radius, 1, GridKit.Glow, 0, 2));
             button.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(GridKit.Pressed, radius, 1, GridKit.Glow, 0, 2));
             button.AddThemeStyleboxOverride("focus", GridKit.Box(Colors.Transparent, radius, 3, GridKit.Glow, 0));
@@ -288,7 +298,7 @@ public partial class ProfilesScreen
         var circle = new Panel { Name = "UniversalMenuAvatar", MouseFilter = Control.MouseFilterEnum.Ignore };
         var round = new StyleBoxFlat { BgColor = picture is null ? AvatarColor(profile.Name) : new Color(1, 1, 1, 0.08f), AntiAliasing = true };
         round.SetCornerRadiusAll(size / 2);
-        round.BorderColor = _display.HighContrast ? Colors.Yellow : _menuSkin switch { EditSkin.Shelf => EditKit.ShelfBrass, EditSkin.Xmb => new Color(1, 1, 1, 0.85f), EditSkin.Panel => EditKit.PanelLime, EditSkin.Grid => GridKit.Tone(LibraryAccent), _ => LibraryAccent };
+        round.BorderColor = _display.HighContrast ? Colors.Yellow : _menuSkin switch { EditSkin.Shelf => EditKit.ShelfBrass, EditSkin.Xmb => new Color(1, 1, 1, 0.85f), EditSkin.Panel => EditKit.PanelLime, EditSkin.Grid or EditSkin.Wii => GridKit.Tone(LibraryAccent), _ => LibraryAccent };
         round.SetBorderWidthAll(Math.Max(2, size / 24));
         round.SetExpandMarginAll(Math.Max(3, size / 16));
         circle.AddThemeStyleboxOverride("panel", round);

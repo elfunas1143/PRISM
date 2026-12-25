@@ -22,6 +22,8 @@ public sealed partial class QuickGauge : Control
     public int Unit { get; init; } = 16;
     /// <summary>Thin lines and square corners, as the XMB draws.</summary>
     public bool Slim { get; init; }
+    /// <summary>The level as ten rising bars, as the HOME menu of the Wii.</summary>
+    public bool Steps { get; init; }
     public Color Knob { get; init; } = Colors.White;
 
     /// <summary>The slider was moved with the mouse: the new level, from 0 to 1.</summary>
@@ -92,6 +94,14 @@ public sealed partial class QuickGauge : Control
         float middle = Size.Y / 2;
         switch (Kind)
         {
+            case Form.Slider when Steps:
+                float step = (Size.X - Px(22)) / 10;
+                for (int index = 0; index < 10; index++)
+                {
+                    float height = Px(7) + (Size.Y - Px(9)) * index / 9;
+                    Pill(new Rect2(Px(11) + index * step, Size.Y - Px(1) - height, step * 0.76f, height), Px(2), index < MathF.Round(_value * 10) ? _dimmed ? Tint.Lerp(Track, 0.6f) : Tint : Track);
+                }
+                break;
             case Form.Slider:
                 float edge = Px(11), knob = Px(Slim ? 7 : 11), bar = Px(Slim ? 4 : 12), reach = edge + (Size.X - edge * 2) * _value;
                 var tint = _dimmed ? Tint.Lerp(Track, 0.6f) : Tint;

@@ -7,7 +7,7 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 
 ## Principios generales (U)
 
-- Las cuatro interfaces (Cuadrícula, Librero 3D, XMB, Panel X) ocupan toda la ventana, sin recuadros grises, márgenes genéricos ni barra superior de navegación (D-R1-03). Cada una tiene su propia identidad visual, navegación, animaciones y sonidos.
+- Las cinco interfaces (Cuadrícula, Librero 3D, XMB, Panel X, Menú Wii) ocupan toda la ventana, sin recuadros grises, márgenes genéricos ni barra superior de navegación (D-R1-03). Cada una tiene su propia identidad visual, navegación, animaciones y sonidos.
 - Comparten datos y sistemas: biblioteca, metadatos, proveedores, ejecución, emuladores, música, tráilers, descargas, almacenamiento, estadísticas, configuración y recursos.
 - Componentes universales, iguales en las tres: menú universal, configuración, opciones del juego, buscador, teclado virtual, administrador de recursos, descargas, confirmaciones, estadísticas y perfiles.
 - Todo se usa con mando, teclado y ratón. Indicaciones de controles permanentes, discretas, contextuales (solo del contexto activo) y con el estilo de cada interfaz.
@@ -179,6 +179,17 @@ Donde contradigan a otros apartados, mandan estas.
 - **Sonidos y ambiente originales, incluidos con el programa y nunca descargados desde él (instrucción del usuario, 2026-12-24):** cada momento usa el sonido que le daba el original. De fondo suena uno de sus tres ambientes, elegido al azar al entrar, y de vez en cuando se oyen los sueltos en sus cuatro grupos: vapor (cada 100–135 s), voces lejanas (200–250 s), conversaciones de radio con estática (75–100 s) y sala de control (480–580 s), algo más espaciados que en el original por instrucción del usuario (2026-12-24). El ambiente cede ante la música, los vídeos y los juegos, y su volumen es el de «música ambiental». El Panel X tiene su propio interruptor de sonidos, activado de serie, aparte del general de confirmaciones.
 - Diferencias con el original: el reproductor de tráileres se compone con piezas de las demás pantallas porque no había capturas del de DVD.
 
+## Menú Wii (fiel a la consola; instrucción del usuario, 2026-12-24)
+
+- Réplica lo más exacta posible, según el lienzo del usuario (https://claude.ai/artifact/Ud26uinx49BwHUjwFpkgkv): doce canales por página, los cuatro primeros de PRISM (último juego, Música, Vídeos, Biblioteca) y después los juegos. Un canal crece desde su cuadro hasta llenar la pantalla. Se reordenan arrastrándolos o manteniendo Confirmar; el del disco no se mueve.
+- **Dos recursos animados por juego (instrucción del usuario):** icono (bucle del cuadro) y presentación (dentro del canal), cuadrados u horizontales. Fuentes, en este orden: SteamGridDB, clips de la tienda de Steam, final de los tráileres (donde sale el título), GIF de Bing y archivo propio. Para la presentación van primero los que llevan el nombre. Sin animación elegida, PRISM dibuja una con el arte del juego.
+- **Ajustar animación (instrucción del usuario):** encuadre (mover y acercar) y logo animado sobre la presentación: diez entradas, cuatro movimientos de reposo, posición, tamaño y momento. Encendido de serie si la fuente no suele llevar el nombre. El archivo nunca se modifica.
+- **Manita (instrucción del usuario):** con ratón, el cursor es la mano del mando, se inclina al moverse y cierra el puño al arrastrar.
+- **No hay menú HOME (instrucción del usuario):** el menú lateral toma su estilo (franjas negras, gris translúcido, botones blancos con borde azul), sigue siendo lateral y suena como el HOME al abrir y cerrar.
+- **Opciones de Wii › Ajustes: solo personalizan la interfaz (instrucción del usuario):** color, fondo, reloj, nombre del canal, animación, música, sonidos y color de la manita. Editar interfaz abre esta misma pantalla. Guardar conserva; Atrás descarta.
+- **Sonidos y música originales, incluidos con el programa y nunca descargados desde él (instrucción del usuario).** La música del canal es la del juego si la tiene. Todo cede ante la música del usuario, los vídeos y los juegos.
+- Las ventanas y el buscador usan las formas claras de la Cuadrícula con los colores de la Wii. En las páginas con botones hasta el borde (elegir y ajustar animación) no se muestra la barra de ayuda.
+
 ## Cajas, discos, cartuchos y manuales (R4)
 
 - Objetos realistas estilizados, proporciones y materiales convincentes; reutilización y rendimiento antes que detalle milimétrico. Mismo modelo cuando la diferencia física es pequeña; color, transparencia o arte por materiales (U). Mismos modelos en las tres interfaces.
@@ -292,7 +303,7 @@ La referencia técnica está en `docs/VINYL_SEARCH.md`.
 - Diseño moderno inspirado en PS5; resultados en cuadrículas con ampliación y vista previa; pestañas por tipo de recurso adaptadas al modelo físico; comparación actual/nuevo con confirmación antes de reemplazar; importación local.
 - **Navegación y vista de versiones (instrucción del usuario, 2026-12-18):**
   - Las pestañas de un juego van en dos niveles: grupos Caja, Soportes, Pantalla y Más (`ResourceCatalog.Group`), y debajo las pestañas del grupo. LB/RB (Q/E, RePág/AvPág) recorren todas las pestañas; LT/RT (A/D) pasan al primer grupo siguiente o anterior. Los glifos del dispositivo en uso y el contador «n / total» flanquean la fila. Sin pestaña de capturas.
-  - Filtro «Interfaz» (instrucción del usuario, 2026-12-24): Todas, Cuadrícula, Librero, XMB o Panel X (`ResourceCatalog.ShownIn`); la interfaz activa lleva «(En uso)». Se recuerda durante la sesión. Las cuatro ofrecen Conjuntos, las partes de la caja y el disco (`IsCasePart`), dibujen o no la caja 3D. Además: Cuadrícula, icono, logo y fondo; Librero, manual; XMB, logo, tarjeta, fondo y música; Panel X, icono. Banda sonora y Formato y estante, siempre. Las descargas siguen la misma regla (`ResourceStore.Uses`): el icono es de la Cuadrícula y el Panel X, la tarjeta de la XMB, y el fondo de la Cuadrícula y la XMB.
+  - Filtro «Interfaz» (instrucción del usuario, 2026-12-24): Todas, Cuadrícula, Librero, XMB, Panel X o Menú Wii (`ResourceCatalog.ShownIn`); la interfaz activa lleva «(En uso)». Se recuerda durante la sesión. Las cinco ofrecen Conjuntos, las partes de la caja y el disco (`IsCasePart`), dibujen o no la caja 3D. Además: Cuadrícula, icono, logo y fondo; Librero, manual; XMB, logo, tarjeta, fondo y música; Panel X, icono; Menú Wii, icono, logo, fondo y música. Banda sonora y Formato y estante, siempre. Las descargas siguen la misma regla (`ResourceStore.Uses`): el icono es de la Cuadrícula, el Panel X y el Menú Wii; la tarjeta, de la XMB; y el fondo, de la Cuadrícula, la XMB y el Menú Wii.
   - Cada pestaña marca su estado: falta (anillo ámbar), tiene imagen y, en álbumes, automática o elegida por el usuario.
   - La pantalla tapa la barra de indicaciones, así que la repite al pie.
   - Columna izquierda: la imagen en uso, «Desde un archivo…» (explorador propio y luego la comparación), «Quitar» y «Editar, dividir…» en fila secundaria, y «Versión seleccionada» con la versión enfocada, su tamaño y su proveedor.

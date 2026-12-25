@@ -54,7 +54,10 @@ public partial class ProfilesScreen
         public bool Closing { get; set; }
         /// <summary>The look of the interface it opened over (Grid 2026-12-20, Shelf and XMB 2026-12-23); null: the universal one.</summary>
         public EditSkin? Skin { get; init; }
-        public bool GridLook => Skin == EditSkin.Grid;
+        public bool GridLook => Skin is EditSkin.Grid;
+        /// <summary>The HOME menu of the Wii: black bands, grey glass and white pills.</summary>
+        public bool WiiLook => Skin == EditSkin.Wii;
+        public bool Columns => Floating || WiiLook;
         /// <summary>The panel stands away from the edges and its later groups go in two columns.</summary>
         public bool Floating => Skin is EditSkin.Grid or EditSkin.Shelf;
         /// <summary>The quick settings of the root page that change without opening their window, by the name of their tile.</summary>
@@ -95,6 +98,7 @@ public partial class ProfilesScreen
             LauncherInterface.Shelf => EditSkin.Shelf,
             LauncherInterface.Xmb => EditSkin.Xmb,
             LauncherInterface.Panel => EditSkin.Panel,
+            LauncherInterface.Wii => EditSkin.Wii,
             _ => null
         };
         _menuSkin = skin;
@@ -104,6 +108,7 @@ public partial class ProfilesScreen
             PopupWindow = false, Theme = skin switch
             {
                 EditSkin.Grid => GridKit.MenuTheme(Theme, GridFont(600), GridFont(800)),
+                EditSkin.Wii => WiiMenuTheme(),
                 { } own => EditKit.MenuTheme(own, Theme),
                 _ => LauncherStyles.UniversalTheme(Theme, _display.HighContrast)
             }
@@ -136,6 +141,9 @@ public partial class ProfilesScreen
             inlay.AddChild(gilt);
             side.AddChild(inlay);
         }
+        WiiHomeFrame? bands = skin == EditSkin.Wii ? new WiiHomeFrame { Name = "UniversalMenuBands", Accent = GridKit.Glow } : null;
+        if (bands is not null)
+            side.AddChild(bands);
         var margin = new MarginContainer();
         side.AddChild(margin);
         var frame = new VBoxContainer();
@@ -155,6 +163,15 @@ public partial class ProfilesScreen
         titles.AddChild(title);
         titles.AddChild(caption);
         header.AddChild(titles);
+        if (bands is not null)
+        {
+            var shut = MenuPill("UniversalMenuClose", T("Cerrar", "Close"), "prism-close");
+            (shut.FocusMode, shut.SizeFlagsVertical) = (FocusModeEnum.None, SizeFlags.ShrinkCenter);
+            shut.Pressed += () => CloseUniversalMenu();
+            header.AddChild(shut);
+            foreach (var words in new[] { title, caption })
+                words.AddThemeColorOverride("font_color", Colors.White);
+        }
         frame.AddChild(header);
         var headerLine = new HSeparator();
         frame.AddChild(headerLine);
@@ -170,7 +187,7 @@ public partial class ProfilesScreen
         listArea.AddChild(scroll);
         scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var rows = new VBoxContainer { Name = "UniversalMenuItems", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        rows.AddThemeConstantOverride("separation", skin switch { EditSkin.Grid or EditSkin.Shelf => MenuPx(6), EditSkin.Xmb or EditSkin.Panel => 0, _ => 2 });
+        rows.AddThemeConstantOverride("separation", skin switch { EditSkin.Grid or EditSkin.Shelf or EditSkin.Wii => MenuPx(6), EditSkin.Xmb or EditSkin.Panel => 0, _ => 2 });
         scroll.AddChild(rows);
         indicator.Scope = scroll;
         // Room at both sides for the outline of the selection, which the list would cut (2026-12-24).
@@ -185,6 +202,8 @@ public partial class ProfilesScreen
         var footer = new HBoxContainer { Name = "UniversalMenuFooter" };
         footer.AddThemeConstantOverride("separation", MenuPx(8));
         frame.AddChild(footer);
+        if (bands is not null)
+            (bands.Top, bands.Bottom) = (headerLine, footer);
         var hints = new HBoxContainer { Name = "UniversalMenuHints", Alignment = BoxContainer.AlignmentMode.End };
         frame.AddChild(hints);
 
@@ -194,6 +213,9 @@ public partial class ProfilesScreen
             Hints = hints, Indicator = indicator, Profile = profile, Skin = skin
         };
         _menu = menu;
+        // The console's own sound of its HOME menu (instrucción del usuario, 2026-12-24).
+        if (skin == EditSkin.Wii)
+            _wii?.Sounds?.Play(WiiCue.MenuIn);
         AddChild(dialog);
         dialog.WindowInput += input => MenuInput(menu, input);
         dialog.PopupHide += () =>
@@ -279,6 +301,8 @@ public partial class ProfilesScreen
         if (menu.Closing)
             return;
         RememberMenuSelection(menu);
+        if (menu.WiiLook && !instant)
+            _wii?.Sounds?.Play(WiiCue.MenuOut);
         double seconds = instant ? 0 : UniversalMotion.Scaled(UniversalMotion.MenuClose, _display.ReduceMotion);
         if (seconds <= 0)
         {
@@ -391,8 +415,9 @@ public partial class ProfilesScreen
         // 2026-12-18: the root page shows the profile instead of a title, and Desktop and Exit and power under the list.
         bool home = page.Key == "root";
         menu.Quick.Clear();
-        menu.Header.Visible = !home;
-        menu.HeaderLine.Visible = !home;
+        menu.Header.Visible = menu.HeaderLine.Visible = !home || menu.WiiLook;
+        if (home && menu.WiiLook)
+            menu.Caption.Visible = false;
         var lines = home ? BuildMenuHome(menu, page) : new List<List<Control>>();
         var built = new List<UniversalRow>();
         string? group = null;
@@ -409,6 +434,8 @@ public partial class ProfilesScreen
                     Name = $"UniversalMenuGroup{built.Count}", Text = menu.Skin is EditSkin.Xmb or EditSkin.Panel ? heading : heading.ToUpperInvariant(), ThemeTypeVariation = "UniversalCaption",
                     CustomMinimumSize = new Vector2(0, MenuPx(34)), VerticalAlignment = VerticalAlignment.Bottom
                 };
+                if (menu.WiiLook)
+                    label.AddThemeColorOverride("font_color", Colors.White);
                 label.AddThemeFontSizeOverride("font_size", MenuPx(menu.Skin is EditSkin.Xmb or EditSkin.Panel ? 14 : 12));
                 if (menu.Skin is EditSkin.Shelf or EditSkin.Xmb or EditSkin.Panel)
                 {
@@ -418,7 +445,7 @@ public partial class ProfilesScreen
                 else
                     menu.Rows.AddChild(label);
                 columns = null;
-                if (menu.Floating && home && groups.IndexOf(heading) > 0)
+                if (menu.Columns && home && groups.IndexOf(heading) > 0)
                 {
                     columns = new GridContainer { Name = $"UniversalMenuColumns{built.Count}", Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
                     columns.AddThemeConstantOverride("h_separation", MenuPx(6));
@@ -589,9 +616,9 @@ public partial class ProfilesScreen
         foreach (var hint in hints)
             menu.Hints.AddChild(HintItem(hint, style, size));
         // On the Grid's light panel the words are dark; the keys keep their own pill.
-        if (menu.GridLook)
+        if (menu.GridLook || menu.WiiLook)
             foreach (var label in menu.Hints.FindChildren("*", "Label", true, false).OfType<Label>().Where(label => !label.HasThemeStyleboxOverride("normal")))
-                label.AddThemeColorOverride("font_color", GridKit.InkSoft);
+                label.AddThemeColorOverride("font_color", menu.WiiLook ? Colors.White : GridKit.InkSoft);
     }
 
     // --- Pages ----------------------------------------------------------------------------------------------------
@@ -653,6 +680,7 @@ public partial class ProfilesScreen
             {
                 LauncherInterface.Shelf => T("Estantes, habitación, luz, vinilos, televisor y decoración", "Shelves, room, light, records, television and decoration"),
                 LauncherInterface.Panel => T("Color, emblema, malla y sonidos", "Colour, emblem, mesh and sounds"),
+                LauncherInterface.Wii => T("Color, fondo, canales, sonidos y manita", "Colour, background, channels, sounds and hand"),
                 LauncherInterface.Xmb => T("Tema, fondo, presentación, logotipos y colecciones", "Theme, background, presentation, logos and collections"),
                 _ => T("Distribución, fondo, iconos, carpetas y widgets", "Layout, background, icons, folders and widgets")
             }) { Group = shown });
@@ -685,7 +713,7 @@ public partial class ProfilesScreen
     {
         var current = FrontInterface()?.Type;
         var entries = Interfaces.Where(type => profile.Settings.Interfaces.HasFlag(type)).Select(type =>
-            new MenuEntry($"UniversalInterface{type}", type switch { LauncherInterface.Shelf => "shelf", LauncherInterface.Xmb => "xmb", LauncherInterface.Panel => "panel", _ => "grid" },
+            new MenuEntry($"UniversalInterface{type}", type switch { LauncherInterface.Shelf => "shelf", LauncherInterface.Xmb => "xmb", LauncherInterface.Panel => "panel", LauncherInterface.Wii => "wii", _ => "grid" },
                 InterfaceName(type), type == current ? MenuStep.Close : MenuStep.Screen, _ =>
                 {
                     if (type == current)

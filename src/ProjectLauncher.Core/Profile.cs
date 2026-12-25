@@ -10,7 +10,9 @@ public enum LauncherInterface
     Xmb = 4,
     /// <summary>The panel in the manner of the first Xbox: an orb, wire mesh and one screen per section.</summary>
     Panel = 8,
-    All = Grid | Shelf | Xmb | Panel
+    /// <summary>The menu of channels in the manner of the Wii: twelve moving squares a page and a pointing hand.</summary>
+    Wii = 16,
+    All = Grid | Shelf | Xmb | Panel | Wii
 }
 
 public enum LauncherLanguage
@@ -52,7 +54,7 @@ public sealed record ProfileSettings(LauncherLanguage Language, LauncherInterfac
             throw new ArgumentOutOfRangeException(nameof(Language));
         if (Interfaces == 0 || (Interfaces & ~LauncherInterface.All) != 0)
             throw new ArgumentOutOfRangeException(nameof(Interfaces));
-        if (StartupInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb or LauncherInterface.Panel)
+        if (StartupInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb or LauncherInterface.Panel or LauncherInterface.Wii)
             || !Interfaces.HasFlag(StartupInterface))
             throw new ArgumentOutOfRangeException(nameof(StartupInterface));
     }

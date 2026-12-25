@@ -1,7 +1,7 @@
 using Godot;
 
 /// <summary>The look of an interface's own windows: its «Editar interfaz» panel and the windows it opens.</summary>
-public enum EditSkin { Grid, Shelf, Xmb, Panel }
+public enum EditSkin { Grid, Shelf, Xmb, Panel, Wii }
 
 /// <summary>
 /// The looks of the «Editar interfaz» panels of the Shelf and the XMB (instrucción del usuario, 2026-12-16), as the

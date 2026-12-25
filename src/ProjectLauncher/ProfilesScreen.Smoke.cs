@@ -505,7 +505,7 @@ public partial class ProfilesScreen
             gridWindow.Size = new Vector2I(1280, 720);
             await Until(() => GetViewportRect().Size == new Vector2(1280, 720), "the Grid checks run in a 1280 × 720 window");
             // A run by parts that skips an interface's own part finds its tutorial done, as the complete run would.
-            foreach (var type in new[] { LauncherInterface.Shelf, LauncherInterface.Xmb, LauncherInterface.Panel })
+            foreach (var type in new[] { LauncherInterface.Shelf, LauncherInterface.Xmb, LauncherInterface.Panel, LauncherInterface.Wii })
                 if (!Part(type.ToString()))
                     _store.CompleteTutorial(profile.Id, type);
             if (Part("GridPagination")) await CheckGridPagination();
@@ -534,6 +534,7 @@ public partial class ProfilesScreen
             if (Part("XmbPresentation")) await CheckXmbPresentation();
             if (Part("XmbR6")) await CheckXmbR6();
             if (Part("Panel")) await CheckPanel();
+            if (Part("Wii")) await CheckWii();
             if (Part("Music")) await CheckMusic();
             if (Part("XmbMusic")) await CheckXmbMusic();
             if (Part("PanelPlayer")) await CheckPanelPlayer();
@@ -3001,7 +3002,8 @@ public partial class ProfilesScreen
                     (LauncherInterface.Grid, [T("Icono", "Icon"), T("Logotipo", "Logo"), T("Fondo", "Background")]),
                     (LauncherInterface.Shelf, ["Manual"]),
                     (LauncherInterface.Xmb, [T("Logotipo", "Logo"), T("Tarjeta", "Card"), T("Fondo", "Background"), T("Música", "Music")]),
-                    (LauncherInterface.Panel, [T("Icono", "Icon")])
+                    (LauncherInterface.Panel, [T("Icono", "Icon")]),
+                    (LauncherInterface.Wii, [T("Icono", "Icon"), T("Logotipo", "Logo"), T("Fondo", "Background"), T("Música", "Music")])
                 })
                 {
                     string[] offered = await TabsFor(1 + Array.IndexOf(Interfaces, type));
@@ -3342,6 +3344,142 @@ public partial class ProfilesScreen
             await Press(confirm, nameof(PanelSettings), "Save closes Customise");
             Require(_database.Panel.GetPreferences(profile.Id).Tone == PanelTone.Amber && _panel!.Look.Tone == PanelTone.Amber, "Save keeps the look");
             _database.Panel.SavePreferences(profile.Id, before);
+            _store.UpdateSettings(profile.Id, settings);
+            profile = _store.GetActiveProfile()!;
+            // The checks that follow start at the XMB.
+            ShowXmb(profile);
+            await Frame();
+        }
+
+        // 2026-12-24: the menu of the Wii, walked with the controller.
+        async Task CheckWii()
+        {
+            var profile = _store.GetActiveProfile()!;
+            var settings = profile.Settings;
+            _store.UpdateSettings(profile.Id, settings with { Interfaces = LauncherInterface.All, Display = new DisplayPreferences(100, false, false, 60) });
+            profile = _store.GetActiveProfile()!;
+            var game = _library.ListByPlatform("Windows").Single();
+            string own = "g" + game.Id;
+            var (confirm, back) = ((JoyButton)_controls.Confirm, (JoyButton)_controls.Back);
+            async Task On(string page, string message)
+            {
+                await Until(() => _wii?.PageName == page && _wii.Settled, $"{message} ({_wii?.PageName})");
+                await Frame();
+                await Frame();
+            }
+            async Task At(string page, Func<WiiDeck, WiiPage>? open, string? choose = null)
+            {
+                ShowWii(profile, open is null ? null : new([deck => new WiiMenu(deck), open]));
+                await On(page, $"{page} opens");
+                if (choose is not null)
+                {
+                    _wii!.Canvas.Choose(choose);
+                    await Frame();
+                }
+            }
+            ShowWii(profile);
+            await FinishTutorial(profile, LauncherInterface.Wii, keyboardFirst: false);
+            await At(nameof(WiiMenu), null);
+            Require(_interfaceBrowser?.Name == "WiiBrowser" && _wii!.Page.Game is not null, "the menu of the Wii opens on a game");
+            if (Directory.Exists(WiiSounds.PersonalFolder))
+                Require(WiiSounds.Known.All(name => WiiSounds.Load(name) is not null), "every original sound of the console is there and Godot reads it"
+                    + $" ({string.Join(", ", WiiSounds.Known.Where(name => WiiSounds.Load(name) is null))})");
+
+            ShowWii(profile, WiiMenuAt(game.Id));
+            await On(nameof(WiiMenu), "the menu opens at the game asked for");
+            Require(_wii!.Canvas.Selected == own, "the channel asked for is the one chosen");
+            await Tap(confirm);
+            await On(nameof(WiiInside), "a channel opens");
+            Require(_wii!.Sounds!.LastCue == WiiCue.Open && _wii.Canvas.Selected == "start", "the channel opens with its sound, on Start");
+            await Tap(back);
+            await On(nameof(WiiMenu), "Back closes the channel");
+            Require(_wii!.Sounds!.LastCue == WiiCue.Close && _wii.Canvas.Selected == own, "it closes with its sound, on the same channel");
+
+            // Moving a channel, and keeping the order.
+            _database.Wii.SaveOrder(profile.Id, ["music", own]);
+            ShowWii(profile, WiiMenuAt(game.Id));
+            await On(nameof(WiiMenu), "the menu keeps the order of the channels");
+            _wii.Page.Hold();
+            int before = _wii.Tiles.FindIndex(tile => tile.Name == own);
+            await Tap(JoyButton.DpadRight);
+            await Tap(confirm);
+            int after = _wii.Tiles.FindIndex(tile => tile.Name == own);
+            Require(after != before && _database.Wii.GetOrder(profile.Id).ToList().IndexOf(own) == after, $"a channel is carried and its place is kept ({before}, {after})");
+            _database.Wii.SaveOrder(profile.Id, []);
+
+            // The side menu is the HOME menu, with its two sounds.
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await Until(() => UniversalMenuOpen, "the side menu opens over the Wii menu");
+            Require(_menu!.Skin == EditSkin.Wii && _wii.Sounds.LastCue == WiiCue.MenuIn, "the side menu has the look and the sound of the HOME menu");
+            await Tap(back);
+            await Until(() => _windowLayer.Count == 0, "Back closes the side menu");
+            Require(_wii.Sounds.LastCue == WiiCue.MenuOut, "it closes with its own sound");
+
+            // The options of the game, its animations and how they are used.
+            _wiiSearchOverride = (_, _) => new([], []);
+            try
+            {
+                await At(nameof(WiiGame), deck => new WiiGame(deck, game), "animated");
+                await Tap(confirm);
+                await On(nameof(WiiGallery), "the animated channel opens its gallery");
+                await Tap(back);
+                await On(nameof(WiiGame), "Back returns to the game");
+            }
+            finally { _wiiSearchOverride = null; }
+            string file = Path.Combine(_dataDirectory, "wii-check.png");
+            using (var picture = Image.CreateEmpty(640, 160, false, Image.Format.Rgb8))
+            {
+                picture.Fill(new Color("2080c0"));
+                picture.SavePng(file);
+            }
+            var channel = new WiiChannel(game.Id, WiiPart.Banner, _database.Wii.Import(file), nameof(WiiSource.Own), WiiLook.Default);
+            await At(nameof(WiiAdjust), deck => new WiiAdjust(deck, game, channel, logo: true), "logoOn");
+            await Tap(confirm);
+            _wii!.Canvas.Choose("entrance3");
+            await Frame();
+            await Tap(confirm);
+            _wii.Canvas.Choose("use");
+            await Frame();
+            await Tap(confirm);
+            await Until(() => _database.Wii.Channel(game.Id, WiiPart.Banner) is not null, "«Usar así» keeps the presentation");
+            var kept = _database.Wii.Channel(game.Id, WiiPart.Banner)!;
+            Require(kept.Look.Logo && kept.Look.Entrance == WiiEntrance.Drop && kept.Media == channel.Media, $"with the logo and the entrance chosen ({kept.Look})");
+            await Until(() => _wii!.Reel(kept) is { Ready: true }, "the presentation is ready to be drawn");
+            _database.Wii.RemoveChannel(game.Id, WiiPart.Banner);
+
+            // Its settings change only the interface, and Back discards them.
+            await At(nameof(WiiSettings), deck => new WiiSettings(deck));
+            await Tap(JoyButton.DpadRight);
+            await Tap(back);
+            await On(nameof(WiiMenu), "Back leaves the settings");
+            Require(_wii!.Look == WiiPreferences.Default, "Back discards the look");
+            await At(nameof(WiiSettings), deck => new WiiSettings(deck));
+            await Tap(JoyButton.DpadRight);
+            _wii!.Canvas.Choose("save");
+            await Frame();
+            await Tap(confirm);
+            await On(nameof(WiiMenu), "Save closes the settings");
+            Require(_wii!.Look.Colour == WiiColour.Green && _database.Wii.GetPreferences(profile.Id).Colour == WiiColour.Green, "Save keeps the look");
+            _database.Wii.SavePreferences(profile.Id, WiiPreferences.Default);
+
+            foreach (var (page, open) in new (string, Func<WiiDeck, WiiPage>)[]
+            {
+                (nameof(WiiCollections), deck => new WiiCollections(deck)), (nameof(WiiBoard), deck => new WiiBoard(deck)), (nameof(WiiOptions), deck => new WiiOptions(deck)),
+                (nameof(WiiRecords), deck => new WiiRecords(deck)), (nameof(WiiFilms), deck => new WiiFilms(deck))
+            })
+            {
+                await At(page, open);
+                await Tap(back);
+                await On(nameof(WiiMenu), $"Back leaves {page}");
+            }
+
+            ShowWii(profile, WiiMenuAt(game.Id));
+            await On(nameof(WiiMenu), "the menu is back");
+            await Tap(confirm);
+            await On(nameof(WiiInside), "the channel opens again");
+            await Tap(confirm);
+            Require(_wii!.Sounds!.LastCue == WiiCue.Start, "Start launches the game with its sound");
+            await Until(() => FrontInterface()?.Type == LauncherInterface.Wii && !_gameRunning && !_awaitingReturn, "the menu comes back after the launch");
             _store.UpdateSettings(profile.Id, settings);
             profile = _store.GetActiveProfile()!;
             // The checks that follow start at the XMB.
@@ -4761,7 +4899,7 @@ public partial class ProfilesScreen
             foreach (var (type, show) in new (LauncherInterface, Action)[]
             {
                 (LauncherInterface.Grid, () => ShowGrid(profile)), (LauncherInterface.Shelf, () => ShowShelf(profile)), (LauncherInterface.Xmb, () => ShowXmb(profile)),
-                (LauncherInterface.Panel, () => ShowPanel(profile))
+                (LauncherInterface.Panel, () => ShowPanel(profile)), (LauncherInterface.Wii, () => ShowWii(profile))
             })
             {
                 show();
@@ -4799,7 +4937,7 @@ public partial class ProfilesScreen
                     $"the universal menu hides the suspended community content and performance monitor in {type}");
                 Require(_windowLayer.Active == menu, $"the menu is the active window in {type}");
                 // 2026-12-23: the menu has the look of each interface; high contrast keeps the universal one.
-                EditSkin own = type switch { LauncherInterface.Shelf => EditSkin.Shelf, LauncherInterface.Xmb => EditSkin.Xmb, LauncherInterface.Panel => EditSkin.Panel, _ => EditSkin.Grid };
+                EditSkin own = type switch { LauncherInterface.Shelf => EditSkin.Shelf, LauncherInterface.Xmb => EditSkin.Xmb, LauncherInterface.Panel => EditSkin.Panel, LauncherInterface.Wii => EditSkin.Wii, _ => EditSkin.Grid };
                 Require(_menu.Skin == (_display.HighContrast ? null : own), $"the side menu has the look of {type} ({_menu.Skin})");
                 await Tap(LauncherInput.Button(ShortcutAction.Search));
                 Require(_interfaceBrowser == browser && Dialog("UniversalMenu").Visible, $"the search shortcut does not act under the universal menu in {type}");

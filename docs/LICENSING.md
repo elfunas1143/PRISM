@@ -79,6 +79,13 @@ Licencias consultadas en la API de Commons el 2026-12-09.
 - Son efectos y ambientes de Microsoft. Quedan fuera de Git, en `build/personal-panel`, con el nombre original de cada archivo; `Package.ps1` copia la carpeta junto al ejecutable cuando existe. El launcher no los descarga y usa sonidos propios si faltan.
 - Antes de distribuir, excluir `personal-panel` y reevaluar el emblema de la equis: se parece a una marca de Microsoft. Prisma es la alternativa propia. Los dibujos del Panel X son propios, hechos a semejanza del original.
 
+## 2 ter. Sonidos originales de la Wii (Menú Wii)
+
+- **Autorización:** el usuario los quiere incluidos en su instalación personal, como los del Panel X (2026-12-24).
+- Procedencia: 22 MP3 de `audio/` y `assets/channels/<canal>/audio.mp3` de [WiiDesk/WiiDesk](https://github.com/WiiDesk/WiiDesk/tree/d5beb9050103982f0219eb74df074ede6136ed88) (commit d5beb90, repositorio AGPL-3.0), descargados el 2026-12-24 y convertidos con ffmpeg a WAV (los cortos) y OGG (los largos). No se han contrastado con una consola.
+- Son efectos y música de Nintendo: la licencia del repositorio no acredita permiso sobre ellos. Quedan fuera de Git, en `build/personal-wii`; `Package.ps1` copia la carpeta junto al ejecutable cuando existe. El launcher no los descarga y usa sonidos propios si faltan.
+- Antes de distribuir, excluir `personal-wii` y reevaluar el nombre «Wii» y la forma del menú. Los dibujos son propios, hechos a semejanza del original.
+
 ## 3. Tipografía
 
 Share, la letra del Panel X, también es SIL OFL 1.1 y se incluye (`licenses/OFL-1.1-Share.txt`).

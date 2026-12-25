@@ -107,6 +107,9 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM xmb_game_representations;
             DELETE FROM xmb_preferences;
             DELETE FROM panel_preferences;
+            DELETE FROM wii_preferences;
+            DELETE FROM wii_channels;
+            DELETE FROM wii_notes;
             DELETE FROM shelf_decorations;
             DELETE FROM shelf_logos;
             DELETE FROM artwork_providers;
@@ -145,6 +148,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
         transaction.Commit();
         database.Resources.PruneAfterWrite();
         database.GridMedia.PruneUnused();
+        database.Wii.PruneUnused();
         try { database.Presentation.Clear(); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }

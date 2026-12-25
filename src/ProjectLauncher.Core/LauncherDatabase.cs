@@ -906,6 +906,33 @@ public sealed class LauncherDatabase
             profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
             settings TEXT NOT NULL
         );
+        """,
+        // 2026-12-24: the fifth interface. Its own columns, as the first ones only accept the interfaces of their day.
+        """
+        ALTER TABLE profiles ADD COLUMN interface_all INTEGER CHECK(interface_all BETWEEN 1 AND 1023);
+        ALTER TABLE profiles ADD COLUMN interface_first INTEGER CHECK(interface_first BETWEEN 1 AND 512);
+        ALTER TABLE profiles ADD COLUMN wii_tutorial INTEGER NOT NULL DEFAULT 0 CHECK(wii_tutorial IN (0, 1));
+        UPDATE profiles SET interface_all=31, interface_first=coalesce(interface_startup, startup) WHERE interface_set=15;
+        CREATE TABLE wii_preferences (
+            profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+            settings TEXT NOT NULL,
+            channels TEXT NOT NULL DEFAULT '[]'
+        );
+        CREATE TABLE wii_channels (
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            part INTEGER NOT NULL CHECK(part IN (1, 2)),
+            media TEXT,
+            provider TEXT NOT NULL DEFAULT '',
+            look TEXT NOT NULL CHECK(length(look) <= 4096),
+            PRIMARY KEY(game_id, part)
+        );
+        CREATE TABLE wii_notes (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            day TEXT NOT NULL CHECK(length(day) = 10),
+            text TEXT NOT NULL CHECK(length(text) BETWEEN 1 AND 500)
+        );
+        CREATE INDEX wii_notes_day ON wii_notes(profile_id, day);
         """
     ];
 
@@ -948,6 +975,7 @@ public sealed class LauncherDatabase
         Shelves = new ShelfStore(this);
         Xmb = new XmbStore(this);
         Panel = new PanelStore(this);
+        Wii = new WiiStore(this);
         Providers = new ArtworkProviderSettings(this);
         Credentials = new ProviderCredentials(Path.GetDirectoryName(FilePath)!);
         VinylSearch = new VinylSearchStore(this);
@@ -992,6 +1020,7 @@ public sealed class LauncherDatabase
     public LaunchBoxIndex LaunchBox { get; }
     public XmbStore Xmb { get; }
     public PanelStore Panel { get; }
+    public WiiStore Wii { get; }
     public MusicStore Music { get; }
     public GameVideoStore Videos { get; }
     public GameThemeStore Themes { get; }

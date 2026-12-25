@@ -28,8 +28,9 @@ public partial class ProfilesScreen
     {
         GridServices();
         profile = FreshProfile(profile);
-        bool gridLook = origin == LauncherInterface.Grid && !_display.HighContrast;
-        var skin = SkinOver(origin);
+        // Over the Wii menu, the light search of the Grid in the console's colours.
+        bool gridLook = origin is LauncherInterface.Grid or LauncherInterface.Wii && !_display.HighContrast;
+        var skin = gridLook ? EditSkin.Grid : SkinOver(origin);
         bool shelf = skin == EditSkin.Shelf, xmb = skin is EditSkin.Xmb or EditSkin.Panel, own = skin is not null;
         var window = gridLook ? CreateGridWindow(SearchWindowName, T("Buscar", "Search"), opener) : CreateOwnWindow(skin, SearchWindowName, T("Buscar", "Search"), opener);
         window.Dialog.RemoveMeta(WindowSideRightMeta);
@@ -643,6 +644,7 @@ public partial class ProfilesScreen
             case LauncherInterface.Shelf: ShowShelf(profile, null, game); break;
             case LauncherInterface.Xmb: ShowXmb(profile, null, game); break;
             case LauncherInterface.Panel: ShowPanel(profile, PanelLibraryAt(game)); break;
+            case LauncherInterface.Wii: ShowWii(profile, WiiMenuAt(game)); break;
         }
     }
 

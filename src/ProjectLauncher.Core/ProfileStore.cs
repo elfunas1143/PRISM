@@ -19,7 +19,7 @@ public sealed class ProfileStore
     internal static LauncherProfile? GetActiveProfile(SqliteConnection connection, SqliteTransaction? transaction)
     {
         using var command = Command(connection, """
-            SELECT p.id, p.name, p.language, coalesce(p.interface_set, p.interfaces), coalesce(p.interface_startup, p.startup), p.text_percent, p.high_contrast, p.reduce_motion, p.fps,
+            SELECT p.id, p.name, p.language, coalesce(p.interface_all, p.interface_set, p.interfaces), coalesce(p.interface_first, p.interface_startup, p.startup), p.text_percent, p.high_contrast, p.reduce_motion, p.fps,
                 p.resource_kinds, p.resource_download_mode
             FROM profiles p JOIN app_state s ON s.active_profile = p.id
             WHERE s.id = 1;
@@ -37,7 +37,7 @@ public sealed class ProfileStore
     private static List<LauncherProfile> ListProfiles(SqliteConnection connection, SqliteTransaction? transaction)
     {
         using var command = Command(connection, """
-            SELECT id, name, language, coalesce(interface_set, interfaces), coalesce(interface_startup, startup), text_percent, high_contrast, reduce_motion, fps,
+            SELECT id, name, language, coalesce(interface_all, interface_set, interfaces), coalesce(interface_first, interface_startup, startup), text_percent, high_contrast, reduce_motion, fps,
                 resource_kinds, resource_download_mode
             FROM profiles ORDER BY id;
             """, transaction);
@@ -59,9 +59,9 @@ public sealed class ProfileStore
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction();
         using var insert = Command(connection, """
-            INSERT INTO profiles(name, language, interfaces, startup, interface_set, interface_startup, text_percent, high_contrast, reduce_motion, fps,
+            INSERT INTO profiles(name, language, interfaces, startup, interface_set, interface_startup, interface_all, interface_first, text_percent, high_contrast, reduce_motion, fps,
                 resource_kinds, resource_download_mode)
-            VALUES($name, $language, $interfaces, $startup, $interfaceSet, $interfaceStartup, $textPercent, $contrast, $motion, $fps, $kinds, $mode)
+            VALUES($name, $language, $interfaces, $startup, $interfaceSet, $interfaceStartup, $interfaceAll, $interfaceFirst, $textPercent, $contrast, $motion, $fps, $kinds, $mode)
             RETURNING id;
             """, transaction);
         insert.Parameters.AddWithValue("$name", name);
@@ -120,7 +120,7 @@ public sealed class ProfileStore
         using var connection = _database.Open();
         using var command = TutorialCommand(connection, profileId, launcherInterface, """
             SELECT 1 FROM interface_tutorials WHERE profile_id=$profile AND interface=$interface;
-            """, "SELECT 1 FROM profiles WHERE id=$profile AND panel_tutorial=1;");
+            """, "SELECT 1 FROM profiles WHERE id=$profile AND {0}=1;");
         return command.ExecuteScalar() is not null;
     }
 
@@ -129,17 +129,19 @@ public sealed class ProfileStore
         using var connection = _database.Open();
         using var command = TutorialCommand(connection, profileId, launcherInterface, """
             INSERT INTO interface_tutorials(profile_id, interface) VALUES($profile, $interface) ON CONFLICT DO NOTHING;
-            """, "UPDATE profiles SET panel_tutorial=1 WHERE id=$profile;");
+            """, "UPDATE profiles SET {0}=1 WHERE id=$profile;");
         command.ExecuteNonQuery();
     }
 
-    private static SqliteCommand TutorialCommand(SqliteConnection connection, long profileId, LauncherInterface launcherInterface, string sql, string panel)
+    private static SqliteCommand TutorialCommand(SqliteConnection connection, long profileId, LauncherInterface launcherInterface, string sql, string own)
     {
-        if (launcherInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb or LauncherInterface.Panel))
+        if (launcherInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb or LauncherInterface.Panel or LauncherInterface.Wii))
             throw new ArgumentOutOfRangeException(nameof(launcherInterface));
-        var command = new SqliteCommand(launcherInterface == LauncherInterface.Panel ? panel : sql, connection);
+        // The table of tutorials only accepts the first three interfaces; the newer ones have a column each.
+        string? column = launcherInterface switch { LauncherInterface.Panel => "panel_tutorial", LauncherInterface.Wii => "wii_tutorial", _ => null };
+        var command = new SqliteCommand(column is null ? sql : string.Format(System.Globalization.CultureInfo.InvariantCulture, own, column), connection);
         command.Parameters.AddWithValue("$profile", profileId);
-        if (launcherInterface != LauncherInterface.Panel)
+        if (column is null)
             command.Parameters.AddWithValue("$interface", (int)launcherInterface);
         return command;
     }
@@ -153,7 +155,7 @@ public sealed class ProfileStore
         var before = cleanDisabledResources ? ListProfiles(connection, transaction) : null;
         using var command = Command(connection, """
             UPDATE profiles SET language=$language, interfaces=$interfaces, startup=$startup,
-                interface_set=$interfaceSet, interface_startup=$interfaceStartup, text_percent=$textPercent,
+                interface_set=$interfaceSet, interface_startup=$interfaceStartup, interface_all=$interfaceAll, interface_first=$interfaceFirst, text_percent=$textPercent,
                 high_contrast=$contrast, reduce_motion=$motion, fps=$fps,
                 resource_kinds=$kinds, resource_download_mode=$mode WHERE id=$id;
             """, transaction);
@@ -212,8 +214,15 @@ public sealed class ProfileStore
             : new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb }.First(type => known.HasFlag(type));
         command.Parameters.AddWithValue("$interfaces", (int)known);
         command.Parameters.AddWithValue("$startup", (int)startup);
-        command.Parameters.AddWithValue("$interfaceSet", (int)settings.Interfaces);
-        command.Parameters.AddWithValue("$interfaceStartup", (int)settings.StartupInterface);
+        // The second pair of columns knows four; the third, all of them.
+        var four = settings.Interfaces & (first | LauncherInterface.Panel);
+        if (four == 0)
+            four = LauncherInterface.Grid;
+        command.Parameters.AddWithValue("$interfaceSet", (int)four);
+        command.Parameters.AddWithValue("$interfaceStartup", (int)(four.HasFlag(settings.StartupInterface) ? settings.StartupInterface
+            : new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb, LauncherInterface.Panel }.First(type => four.HasFlag(type))));
+        command.Parameters.AddWithValue("$interfaceAll", (int)settings.Interfaces);
+        command.Parameters.AddWithValue("$interfaceFirst", (int)settings.StartupInterface);
         command.Parameters.AddWithValue("$textPercent", settings.Display.TextPercent);
         command.Parameters.AddWithValue("$contrast", settings.Display.HighContrast);
         command.Parameters.AddWithValue("$motion", settings.Display.ReduceMotion);

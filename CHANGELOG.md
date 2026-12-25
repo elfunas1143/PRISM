@@ -14,8 +14,17 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Se maneja entera con mando, teclado o ratón.
 - En Ajustes › Personalizar puedes cambiar el color, el emblema del orbe (la equis o el prisma de PRISM en verde), el movimiento del fondo y los sonidos.
 
+### Menú Wii, la quinta interfaz
+- Nueva interfaz inspirada en el menú de la Wii: cada juego es un canal que se anima en su cuadro y crece hasta llenar la pantalla al abrirlo.
+- Cada juego puede tener dos animaciones, una para el cuadro y otra para la presentación. Se buscan en SteamGridDB, Steam, los tráileres y Bing, o eliges un archivo tuyo.
+- Puedes ajustar qué parte de la animación se ve y poner encima el logo del juego, con diez formas de aparecer.
+- Con el ratón, el cursor es la manita de la Wii. Los canales se pueden mover de sitio.
+- El menú lateral toma el aspecto del menú HOME.
+- Tiene canales de música y vídeos, colecciones y un tablón con tu actividad y tus notas.
+- Puedes cambiar el color, el fondo, el reloj, la animación, los sonidos y la manita.
+
 ### Recursos
-- Al ver solo las partes de una interfaz, las cuatro muestran toda la caja (portada, contraportada, lomo y disco) y ya no aparecen imágenes que esa interfaz no usa.
+- Al ver solo las partes de una interfaz, las cinco muestran toda la caja (portada, contraportada, lomo y disco) y ya no aparecen imágenes que esa interfaz no usa.
 
 ### Ajustes
 - «Activar o desactivar interfaces» muestra solo las interfaces, sin pasar por los demás pasos del perfil.

@@ -20,9 +20,10 @@ public sealed record ArtworkRequest(ResourceKind? Kind, MusicArt? Music = null)
 /// <param name="Part">The part being looked for, in English («front cover», «disc»…), for the web search.</param>
 /// <param name="OtherPlatform">The platform the game runs on when it is shown on another console's shelf.</param>
 /// <param name="Region">The region the user prefers for this game (USA, Europe, Japan), first in the results.</param>
+/// <param name="Animated">Only moving pictures (the channels of the Wii menu), square or wide.</param>
 /// <param name="Page">Which page of results, from 0: the next ones are asked for as the user scrolls down.</param>
 public sealed record ArtworkQuery(string Title, string Platform = "", uint? SteamAppId = null, string Artist = "",
-    string Part = "", string OtherPlatform = "", string Region = "", int Page = 0);
+    string Part = "", string OtherPlatform = "", string Region = "", int Page = 0, bool Animated = false);
 
 /// <summary>What kind of image a result is: a scan of the real item, a clean reconstruction, fan art, or found on the web.</summary>
 public enum ArtworkVariant { Unknown, Scan, Reconstructed, FanArt, Official, Web }
@@ -489,6 +490,9 @@ internal sealed class SteamGridDbProvider : IArtworkProvider
         // Vertical grids are the ones shaped like a box; the wide ones (92:43) are cards.
         string filter = request.Kind == ResourceKind.Card ? "dimensions=920x430,460x215&"
             : section == "grids" ? "dimensions=600x900,342x482,660x930&" : "";
+        // Moving pictures are only given when they are asked for by name.
+        if (query.Animated)
+            filter = (section == "grids" ? "dimensions=920x430,460x215,512x512,1024x1024&" : "") + "types=animated&";
         filter = $"?{filter}page={query.Page.ToString(CultureInfo.InvariantCulture)}";
         // By the Steam app first; a game SteamGridDB has no images for under that app is looked up by name.
         if (query.SteamAppId is { } appId)
@@ -855,8 +859,9 @@ public static class ResourceCatalog
 
     /// <summary>
     /// Whether the manager's «Interfaz» filter offers this resource for an interface (instrucción del usuario, 2026-12-24):
-    /// all four the parts of the box and its disc; the Grid also its icons, logos and backgrounds; the Shelf the manual;
-    /// the XMB its cards, logos, backgrounds and music; the panel only its icons.
+    /// all of them the parts of the box and its disc; the Grid also its icons, logos and backgrounds; the Shelf the manual;
+    /// the XMB its cards, logos, backgrounds and music; the panel only its icons; the Wii menu, what its
+    /// channels are made of while they have no animation of their own.
     /// </summary>
     public static bool ShownIn(LauncherInterface type, ResourceKind kind) => type switch
     {
@@ -864,6 +869,7 @@ public static class ResourceCatalog
         LauncherInterface.Shelf => IsCasePart(kind) || kind is ResourceKind.Manual,
         LauncherInterface.Xmb => IsCasePart(kind) || kind is ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.Music,
         LauncherInterface.Panel => IsCasePart(kind) || kind is ResourceKind.Icon,
+        LauncherInterface.Wii => IsCasePart(kind) || kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Background or ResourceKind.Music,
         _ => true
     };
 

@@ -466,7 +466,7 @@ public partial class ProfilesScreen
         string signature = string.Join("|", hints.Select(hint => $"{hint.Key}:{hint.Text}")) + $"#{_style.Scope}#{Theme?.DefaultFontSize}"
             + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_interface)}#{_windowLayer.Active?.GetInstanceId()}"
             + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_back)}#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_viewOptions)}"
-            + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_inspect)}"
+            + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_inspect)}#{_wii?.Page.Night}"
             + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_prism)}#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_inspection)}";
         if (signature == _hintSignature)
             return;

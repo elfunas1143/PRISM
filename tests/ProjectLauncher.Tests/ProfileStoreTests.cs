@@ -143,16 +143,16 @@ public sealed class ProfileStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData(7, 2, 15)]
+    [InlineData(7, 2, 31)]
     [InlineData(5, 4, 5)]
-    public void ProfilesWithEveryInterfaceReceiveThePanel(int before, int startup, int after)
+    public void ProfilesWithEveryInterfaceReceiveTheNewOnes(int before, int startup, int after)
     {
         {
             using var connection = new SqliteConnection($"Data Source={Database};Pooling=False;Foreign Keys=True");
             connection.Open();
             using (var transaction = connection.BeginTransaction(deferred: false))
             {
-                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 1);
+                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 2);
                 transaction.Commit();
             }
             using var insert = connection.CreateCommand();

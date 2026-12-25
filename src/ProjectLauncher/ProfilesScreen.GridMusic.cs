@@ -22,6 +22,11 @@ public partial class ProfilesScreen
             panel.OpenPlayer();
             return;
         }
+        if (FrontInterface()?.Type == LauncherInterface.Wii && _wii is { } wii)
+        {
+            wii.OpenPlayer();
+            return;
+        }
         if (FrontInterface() is { } front && !_gridEditing && (front.Type != LauncherInterface.Shelf || _shelfEditState?.Invoke() is null))
             ShowGridMusicPlayer(profile, GetViewport().GuiGetFocusOwner() ?? front.Surface, front.Type);
         else

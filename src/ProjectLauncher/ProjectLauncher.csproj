@@ -24,6 +24,7 @@
     <EmbeddedResource Include="Branding/panel.svgs" LogicalName="Branding.panel.svgs" />
     <EmbeddedResource Include="Fonts/Share-Regular.ttf" LogicalName="Fonts.Share-Regular.ttf" />
     <EmbeddedResource Include="Branding/interface-panel.jpg" LogicalName="Branding.interface-panel.jpg" />
+    <EmbeddedResource Include="Branding/interface-wii.jpg" LogicalName="Branding.interface-wii.jpg" />
     <EmbeddedResource Include="Branding/prism-emblem.png" LogicalName="Branding.prism-emblem.png" />
     <EmbeddedResource Include="Branding/interface-grid.jpg" LogicalName="Branding.interface-grid.jpg" />
     <EmbeddedResource Include="Branding/interface-shelf.jpg" LogicalName="Branding.interface-shelf.jpg" />

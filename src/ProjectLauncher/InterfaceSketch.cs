@@ -74,6 +74,17 @@ public partial class InterfaceSketch : Control
                     DrawRect(new Rect2(size.X * 0.52f, size.Y * (0.18f + index * 0.17f), size.X * 0.4f, size.Y * 0.1f), index == 0 ? _accent : faint);
                 break;
             }
+            case LauncherInterface.Wii:
+            {
+                // The channels over the bar that dips in the middle.
+                for (int index = 0; index < 12; index++)
+                    DrawRect(new Rect2(size.X * (0.08f + index % 4 * 0.215f), size.Y * (0.08f + index / 4 * 0.2f), size.X * 0.195f, size.Y * 0.17f), index == 5 ? _accent : faint);
+                DrawPolyline([new(0, size.Y * 0.74f), new(size.X * 0.18f, size.Y * 0.74f), new(size.X * 0.32f, size.Y * 0.86f), new(size.X * 0.68f, size.Y * 0.86f), new(size.X * 0.82f, size.Y * 0.74f), new(size.X, size.Y * 0.74f)],
+                    _accent, Math.Max(1.5f, size.Y * 0.02f), true);
+                foreach (float x in new[] { 0.08f, 0.92f })
+                    DrawCircle(new Vector2(size.X * x, size.Y * 0.88f), size.Y * 0.07f, faint);
+                break;
+            }
             default:
             {
                 // A row of categories crossing a column of items, the selected item bright.

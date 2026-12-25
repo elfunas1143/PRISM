@@ -356,6 +356,12 @@ public sealed class ShelfTests : IDisposable
                     CHECK(place = 1 OR x >= 0)
                 );
                 INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place) VALUES({profile}, {(int)GridWidgetKind.Clock}, NULL, -900, 0.4, 1, 0, 1);
+                ALTER TABLE profiles DROP COLUMN interface_all;
+                ALTER TABLE profiles DROP COLUMN interface_first;
+                ALTER TABLE profiles DROP COLUMN wii_tutorial;
+                DROP TABLE wii_preferences;
+                DROP TABLE wii_channels;
+                DROP TABLE wii_notes;
                 ALTER TABLE profiles DROP COLUMN interface_set;
                 ALTER TABLE profiles DROP COLUMN interface_startup;
                 ALTER TABLE profiles DROP COLUMN panel_tutorial;
@@ -363,7 +369,7 @@ public sealed class ShelfTests : IDisposable
                 DROP TABLE game_theme_streams;
                 DROP TABLE vinyl_search_settings;
                 DROP TABLE vinyl_search_usage;
-                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 7};
+                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 8};
                 """, connection);
             command.ExecuteNonQuery();
         }

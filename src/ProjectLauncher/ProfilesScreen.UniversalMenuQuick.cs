@@ -119,7 +119,7 @@ public partial class ProfilesScreen
         QuickGauge Gauge(QuickGauge.Form form, Color tint) => new()
         {
             Name = "UniversalTileGauge", Kind = form, Tint = tint, Track = track, OnTint = _menuGrid ? GridKit.OnAccent : shelf ? EditKit.ShelfWalnut : new Color("10241f"),
-            Slim = xmb, Knob = shelf ? EditKit.ShelfCream : Colors.White,
+            Slim = xmb, Steps = _menuSkin == EditSkin.Wii, Knob = shelf ? EditKit.ShelfCream : Colors.White,
             OnTrack = _menuGrid ? GridKit.InkSoft : Colors.White, NumberFont = numberFont, Unit = MenuPx(16),
             MouseFilter = Control.MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ShrinkCenter
         };

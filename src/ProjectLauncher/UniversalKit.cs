@@ -95,6 +95,7 @@ public static class UniversalIcons
         ["grid"] = "<rect x=\"3\" y=\"3\" width=\"5\" height=\"5\" rx=\"1\"/><rect x=\"9.5\" y=\"3\" width=\"5\" height=\"5\" rx=\"1\"/><rect x=\"16\" y=\"3\" width=\"5\" height=\"5\" rx=\"1\"/><rect x=\"3\" y=\"10\" width=\"18\" height=\"11\" rx=\"1.5\"/>",
         ["shelf"] = "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"1.5\"/><path d=\"M3 12h18M7 6v6M10 6v6M14 15v6M17 15v6\"/>",
         ["panel"] = "<circle cx=\"8.5\" cy=\"12\" r=\"6\"/><path d=\"M6 9.5l5 5M11 9.5l-5 5M17 7h5M18 12h4M17 17h5\"/>",
+        ["wii"] = "<rect x=\"2.5\" y=\"4\" width=\"8.5\" height=\"5.5\" rx=\"1.6\"/><rect x=\"13\" y=\"4\" width=\"8.5\" height=\"5.5\" rx=\"1.6\"/><rect x=\"2.5\" y=\"11.5\" width=\"8.5\" height=\"5.5\" rx=\"1.6\"/><rect x=\"13\" y=\"11.5\" width=\"8.5\" height=\"5.5\" rx=\"1.6\"/><path d=\"M2 20.5h20\"/>",
         ["xmb"] = "<path d=\"M2 8h20\"/><circle cx=\"12\" cy=\"8\" r=\"2.2\"/><path d=\"M12 13v.01M12 16.5v.01M12 20v.01\"/>",
         ["pause"] = "<path d=\"M8 5v14M16 5v14\"/>",
         ["next"] = "<path d=\"M5 5l10 7-10 7z\"/><path d=\"M19 5v14\"/>",

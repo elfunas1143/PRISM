@@ -128,6 +128,7 @@ public partial class ProfilesScreen
         _interfaceOptions = null;
         _xmbHints = null;
         _panelHints = null;
+        _wiiHints = null;
         _xmbPlayer = false;
         _gridHoldStart = null;
         _holdStartReady = null;
@@ -179,6 +180,8 @@ public partial class ProfilesScreen
                 "Left and right change category; up and down browse its items. "),
             LauncherInterface.Panel => T("El menú lleva a Juegos, Música, Vídeos y Ajustes; en la biblioteca, cada plataforma es un grupo y cada juego, un círculo. ",
                 "The menu leads to Games, Music, Videos and Settings; in the library, each platform is a group and each game a circle. "),
+            LauncherInterface.Wii => T("Cada cuadro es un canal: ábrelo y pulsa Comenzar. Mantén pulsado un canal para moverlo; los hombros cambian de página. ",
+                "Each square is a channel: open it and press Start. Hold a channel to move it; the shoulders change the page. "),
             _ => T("Muévete entre los juegos para ver su presentación. ", "Move between games to see their presentation. ")
         };
         return specific + T(
@@ -433,6 +436,8 @@ public partial class ProfilesScreen
                 return own();
             if (context.Type == LauncherInterface.Panel && _panelHints is { } panel)
                 return panel();
+            if (context.Type == LauncherInterface.Wii && _wiiHints is { } wii)
+                return wii();
             var game = context.SelectedGame();
             if (game is not null)
                 hints.Add(new(confirm, T("Jugar", "Play"), null));
@@ -484,6 +489,8 @@ public partial class ProfilesScreen
             child.QueueFree();
         }
         var style = _style;
+        if (_wii?.Page.Night == true && style.Scope == StyleScope.Wii && !_display.HighContrast)
+            style = style with { Text = new Color("e6e8eb") };
         int size = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
         _hintBar.AddThemeConstantOverride("separation", InspectionHintsLook ? _inspectionPrism!.Pi(24) : PrismHintsLook ? _prism!.Pi(25) : XmbHintsLook ? (int)Math.Round(20 * XmbUnit) : style.HintSpacing);
         foreach (var hint in hints)

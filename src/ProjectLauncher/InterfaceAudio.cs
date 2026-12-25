@@ -7,7 +7,7 @@ public enum InterfaceCue { Move, Confirm, Back, Error }
 /// <summary>
 /// The interface sound pack of the active profile (R16): the designed sounds, a softer and lower version of them, or
 /// the user's own files (WAV, OGG or MP3 named move, confirm, back, error, open or launch, in the "sounds" folder of the
-/// data, or in its "grid", "shelf", "xmb" or "panel" subfolder for one interface). Every interface sound goes to the Interface bus.
+/// data, or in its "grid", "shelf", "xmb", "panel" or "wii" subfolder for one interface). Every interface sound goes to the Interface bus.
 /// </summary>
 public static class SoundPacks
 {
