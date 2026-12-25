@@ -172,9 +172,12 @@ public static partial class PanelKit
 
     public static IEnumerable<string> PieceNames(string page) => Shapes.Value.Keys.Where(name => name.StartsWith(page + "-", StringComparison.Ordinal));
 
+    /// <summary>The frame and what a taller window (4:3, 16:10) or a wider one (21:9) shows around it: lines and tubes go on there.</summary>
+    private static readonly Rect2 Page = Frame.GrowIndividual(260, 200, 260, 200);
+
     /// <summary>Where a piece may be: the groups of the library are drawn at the top of their own space and moved to their rows.</summary>
     private static Rect2 Reach(string name) => name.StartsWith("library-head", StringComparison.Ordinal) || name.StartsWith("library-body", StringComparison.Ordinal)
-        || name.StartsWith("library-plat", StringComparison.Ordinal) ? Frame with { Position = new Vector2(Frame.Position.X, -320) } : Frame;
+        || name.StartsWith("library-plat", StringComparison.Ordinal) ? Page with { Position = new Vector2(Page.Position.X, -320) } : Page;
 
     private readonly record struct PieceKey(string Name, int Scale, PanelTone Tone, bool Contrast);
     private static readonly Dictionary<PieceKey, PanelPiece?> Ready = [];

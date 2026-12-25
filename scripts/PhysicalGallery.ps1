@@ -45,6 +45,7 @@ $oldData = $env:PROJECT_LAUNCHER_DATA
 try {
     $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ('physical-gallery-' + [Guid]::NewGuid().ToString('N'))
     $log = Join-Path $BuildRoot "physical-gallery$(if ($Set) { "-$Set" }).log"
+    $env:PROJECT_LAUNCHER_GALLERY_SIZE = "${Width}x$Height"
     $arguments = @('--path', $LauncherRoot, '--resolution', "${Width}x$Height", '--log-file', $log, '--', '--physical-gallery', $art, $Output)
     if ($Set) { $arguments += $Set }
     Invoke-Checked $Godot $arguments

@@ -875,7 +875,7 @@ public partial class ProfilesScreen
                 for (int index = 0; index < _sections.Count; index++)
                 {
                     var section = _sections[index];
-                    if (y + section.Height > 100 && y < 690)
+                    if (y + section.Height > 100 - canvas.Spare && y < 690 + canvas.Spare)
                         DrawSection(canvas, section, index, y, size);
                     y += section.Height;
                 }
@@ -929,7 +929,7 @@ public partial class ProfilesScreen
             {
                 var item = section.Items[number];
                 var centre = new Vector2(Discs[number % 4], y + 83 + number / 4 * 99);
-                if (centre.Y is < 130 or > 700)
+                if (centre.Y < 130 - canvas.Spare || centre.Y > 700 + canvas.Spare)
                     continue;
                 bool chosen = on && number == _item;
                 float radius = chosen ? 36 : 34;
@@ -957,6 +957,8 @@ public partial class ProfilesScreen
         private static readonly float[] Rows = [414, 455, 496, 537, 577];
         private readonly int _videos = deck.Data.Videos.List(game.Id).Count, _albums = deck.Data.Music.GameAlbums(game.Id).Count;
         private readonly GamePlayStats _played = deck.Data.Sessions.Get(deck.ProfileId, game.Id);
+        private readonly bool _disc = deck.Data.Resources.List(game.Id).Any(item => item is { Kind: ResourceKind.Disc, Slot: 0, Present: true })
+            && deck.Profile?.Settings.Resources.Allows(LauncherInterface.Panel, ResourceKind.Disc) != false;
         private readonly string _year = deck.Data.Metadata.GetDetails(game.Id).ReleaseYear;
         private int _at = at;
 
@@ -1007,17 +1009,25 @@ public partial class ProfilesScreen
         {
             canvas.Piece("options-back");
             canvas.Piece("options-disc");
-            var middle = new Vector2(520, 270);
-            if (Deck.Art(game, 320, ResourceKind.Icon, ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Background) is { } label)
+            // The game's own disc fills the sphere (instrucción del usuario, 2026-12-24); without one, a disc printed with its art.
+            var middle = new Vector2(521, 217);
+            var label = _disc ? Deck.Art(game, 768, ResourceKind.Disc) : Deck.Art(game, 768, ResourceKind.FrontCover, ResourceKind.Icon, ResourceKind.Card, ResourceKind.Background);
+            if (label is not null)
             {
-                canvas.Disc(label, middle, 59, 0.94f, MathF.Tan(Mathf.DegToRad(8)));
-                canvas.Ring(middle, 58, 2.5f, "#dfe6ea");
-                canvas.Dot(middle, 18, "#c3ccd3");
-                canvas.Ring(middle, 18, 1.5f, "#7d8890");
-                canvas.Dot(middle, 6, "#0a1a0c");
+                const float radius = 115;
+                canvas.Disc(label, middle, radius, 0.974f, MathF.Tan(Mathf.DegToRad(4)));
+                // The picture of a disc is square and brings its own centre; a cartridge's label or a cover does not.
+                if (!_disc || Math.Abs(label.GetWidth() / (float)label.GetHeight() - 1) > 0.06f)
+                {
+                    canvas.Dot(middle, 34, "#c3ccd3");
+                    canvas.Ring(middle, 34, 2, "#7d8890");
+                }
+                // The hole, of its size on a real disc, whether or not the picture shows it.
+                canvas.Ring(middle, 14.5f, 1.5f, "#7d8890");
+                canvas.Dot(middle, 14, "#04120a");
             }
             canvas.Piece("options-viewer");
-            if (Deck.Art(game, 768, ResourceKind.Background, ResourceKind.Card, ResourceKind.Screenshot, ResourceKind.FrontCover, ResourceKind.Icon) is { } view)
+            if (Deck.Art(game, 768, ResourceKind.Icon, ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Background) is { } view)
                 canvas.Picture(view, [new(678, 328), new(814, 333), new(814, 509), new(673, 517)]);
             canvas.Piece("options-panel");
             canvas.Text(358, 392, game.Title, 26, "#b9d08a", slope: 0.01f, wide: 0.9f, max: 272);

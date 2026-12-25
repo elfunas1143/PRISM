@@ -49,6 +49,8 @@ public partial class PanelCanvas : Control
     /// <summary>Whether every piece asked for in the last frame was ready.</summary>
     public bool Complete { get; private set; }
     public float Pixels => _scale;
+    /// <summary>How much of the page a window taller than 16:9 shows above and below the frame, in its units.</summary>
+    public float Spare => Math.Max(0, (Size.Y / _scale - PanelKit.Frame.Size.Y) / 2);
     /// <summary>
     /// How much the page is widened, and around which place: its coordinates are those of the captures of the original
     /// (4:3) and this takes them to 16:9. Letters, circles and discs keep their proportions.

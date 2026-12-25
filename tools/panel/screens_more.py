@@ -75,11 +75,11 @@ def small_row(i,W,x0,x1,y,h,label,on,size=25,val=None):
 def opciones():
     i='op'; PAGE[0]='options'; stretch(1.35,480); s=bg(i,ph=26,cell=.06,pitch=.05,cy=300)+defs(i)
     # tubo superior y brazo izquierdo
-    s+=path('M512 -10H576L566 96H504Z',f'url(#{i}tubeH)','#2fae30',1.2)+path('M430 -10V52M486 48C470 50 470 80 480 92','none','#6fb83a',2.4,.8)
+    s+=path('M536 -330H606L566 96H504Z',f'url(#{i}tubeH)','#2fae30',1.2)+path('M430 -10V52M486 48C470 50 470 80 480 92','none','#6fb83a',2.4,.8)
     s+=f'<g opacity=".8">'+path('M66 182C66 160 90 154 140 152L226 154C246 156 250 174 250 190L246 330C244 352 226 362 200 360L152 358C120 350 112 330 108 296L82 284Z',f'url(#{i}tube)','#2fae30',1.4)+path('M182 186H300C326 186 334 200 336 220L338 300C338 340 320 360 306 380L284 420L250 390L214 280Z',f'url(#{i}tube)','#2fae30',1.4)+path('M250 180L420 196V290L246 292Z',f'url(#{i}tube)','#1f8a28',1)+path('M80 284L420 296M150 160L146 350M190 176L370 318','none','#4fbe36',1.6,.6)+'</g>'
     # orbe con el disco
     s+=el(521,216,103,139,f'url(#{i}glass)','#a6e63a',2)+path('M424 180C440 110 480 80 524 80C500 130 470 170 450 260C434 240 424 214 424 180Z','#8fe03a',op=.42)+path('M524 80C590 90 620 150 622 210C590 180 560 160 520 150C500 154 480 170 466 200C470 150 490 110 524 80Z','#6fc82a',op=.38)+path('M446 280C470 330 500 350 540 354L600 316C560 330 500 320 446 280Z','#8fe03a',op=.45)
-    s+=M('options-disc')+true(520,f'<g transform="translate(520 270) skewY(8) scale(1 .94)"><clipPath id="{i}dk"><circle r="59"/></clipPath><g clip-path="url(#{i}dk)"><g transform="translate(-59 -59) scale(1.18)">{art("faro")}</g><circle r="59" fill="#c9d2dc" opacity=".25"/></g><circle r="59" fill="none" stroke="#dfe6ea" stroke-width="2.500"/><circle r="18" fill="#c3ccd3"/><circle r="18" fill="none" stroke="#7d8890" stroke-width="1.500"/><circle r="6" fill="#0a1a0c"/><path d="M-50 -30A59 59 0 0 1 -20 -55L-7 -17L-16 -9ZM50 30A59 59 0 0 1 20 55L7 17L16 9Z" fill="#fff" opacity=".28"/></g>')
+    s+=M('options-disc')+true(520,f'<g transform="translate(521 217) skewY(4) scale(1.95 1.9)"><clipPath id="{i}dk"><circle r="59"/></clipPath><g clip-path="url(#{i}dk)"><g transform="translate(-59 -59) scale(1.18)">{art("faro")}</g><circle r="59" fill="#c9d2dc" opacity=".25"/></g><circle r="59" fill="none" stroke="#dfe6ea" stroke-width="2.500"/><circle r="18" fill="#c3ccd3"/><circle r="18" fill="none" stroke="#7d8890" stroke-width="1.500"/><circle r="6" fill="#0a1a0c"/><path d="M-50 -30A59 59 0 0 1 -20 -55L-7 -17L-16 -9ZM50 30A59 59 0 0 1 20 55L7 17L16 9Z" fill="#fff" opacity=".28"/></g>')
     s+=M('options-viewer')
     s+=poly([(634,350),(662,314),(832,322),(842,334),(832,512),(820,519),(660,522),(660,536),(642,546),(632,538)],f'url(#{i}plateR)','#4f9a1c',1.6)
     s+=stripe([(646,404),(646,352),(668,324)],4,i)+stripe([(650,440),(650,512),(636,536)],4,i)
@@ -93,7 +93,7 @@ def opciones():
     for k,(l,v) in enumerate(L):
         s+=two(k,small_row(i,WO,392,596,Y[k],36,l,False,24,v),small_row(i,WO,392,596,Y[k],36,l,True,24,v)); h+=hit(388,Y[k]-2,212,40,l.capitalize(),LK[k],k)
     s+=cable('M164 162C156 100 200 90 246 108C290 130 260 160 236 170C190 200 210 270 250 330C290 390 330 420 352 452M172 158C200 110 240 120 262 170C300 260 250 350 284 420C300 466 330 480 352 474',5,.95)+jack(352,453,.7)+jack(352,474,.7)
-    s+=path('M892 6C930 30 950 44 966 50L1012 -10Z',f'url(#{i}plate)','#3f8a1c',1.6,.8)
+    s+=path('M892 6C930 30 950 44 966 50L1200 -255V-330H850Z',f'url(#{i}plate)','#3f8a1c',1.6,.8)
     s+=btnB(i,x=295,y=640,cab='M262 630C190 590 80 640 30 790',tx=262,ty=664)+btnA(i,x=700,y=643,cab='M736 628C800 600 890 640 930 790',tx=740,ty=668)
     # ficha rápida bajo el visor
     s+=T(676,552,'PlayStation 2 · 2004',20,'#8fc83a',sx=.9)+T(676,577,'14 h 20 min jugadas',20,'#8fc83a',sx=.9)
@@ -122,8 +122,8 @@ WM=Warp(330,-.00022,330)
 def musica():
     # coordenadas de la captura de 640x480 (192..832,144..624) ampliadas x1.6
     i='mu'; PAGE[0]='music'; stretch(1.12); s=bg(i,ph=16,cell=.05,bright=.7,base=('#000a01','#011303','#011c04'),cx=420)+defs(i); g=''
-    g+=path('M716 128L842 128V188L806 230C770 226 736 220 706 176Z',f'url(#{i}tube)','#3fae30',1.4)+path('M682 178L734 228L742 246L700 262L640 252L628 236Z',f'url(#{i}tube)','#8fe63a',1.8)+path('M694 190L640 250M730 230L664 256','none','#a6ee4a',2,.6)+path('M676 262L704 298L700 336L640 356','none','#6fd63a',2,.7)
-    g+=path('M500 462C450 500 416 560 400 640H612L620 548L570 550Z',f'url(#{i}tubeH)','#3fae30',1.4)+path('M480 484L442 520L426 590L440 640M556 540L548 600L520 582L442 520','none','#6fd63a',1.8,.6)
+    g+=path('M716 128L740 -100H842V188L806 230C770 226 736 220 706 176Z',f'url(#{i}tube)','#3fae30',1.4)+path('M682 178L734 228L742 246L700 262L640 252L628 236Z',f'url(#{i}tube)','#8fe63a',1.8)+path('M694 190L640 250M730 230L664 256','none','#a6ee4a',2,.6)+path('M676 262L704 298L700 336L640 356','none','#6fd63a',2,.7)
+    g+=path('M500 462C450 500 416 560 400 640L372 800H596L612 640L620 548L570 550Z',f'url(#{i}tubeH)','#3fae30',1.4)+path('M480 484L442 520L426 590L440 640M556 540L548 600L520 582L442 520','none','#6fd63a',1.8,.6)
     g+=el(592,340,98,108,f'url(#{i}glass)','#b6ee4a',2)+path('M500 290C520 250 560 232 604 234C650 240 684 280 690 330C676 300 640 270 590 266C550 266 520 280 500 290Z','#a6ec3a',op=.55)+path('M640 440C680 410 694 370 690 330C670 370 660 400 610 436Z','#8fe03a',op=.5)+path('M552 262L564 254H604L600 290H588V270H574L570 288H552Z','#a6ec3a',op=.65)
     g+=path('M598 246C600 180 620 158 646 160C680 160 690 178 712 178M664 184C640 180 616 200 604 240M734 250C760 280 752 330 730 360C712 384 712 400 710 424','none','#0c4a10',5)+path('M598 246C600 180 620 158 646 160C680 160 690 178 712 178M664 184C640 180 616 200 604 240M734 250C760 280 752 330 730 360C712 384 712 400 710 424','none','#8fd63a',3,.9,'stroke-dasharray="7 4"')
     # disco
@@ -166,7 +166,7 @@ def reproductor():
     s+=f'<defs><radialGradient id="{i}pk" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff1fa0"/><stop offset=".45" stop-color="#e01a8c" stop-opacity=".95"/><stop offset=".75" stop-color="#a02a5a" stop-opacity=".5"/><stop offset="1" stop-color="#5a7a10" stop-opacity="0"/></radialGradient></defs>'
     # maquinaria de cristal
     s+=path('M160 10C200 0 250 20 300 30L352 110L330 160L240 160C220 110 200 60 150 50Z',f'url(#{i}tube)','#2fae30',1.4)+path('M200 22C226 60 236 110 236 158M262 26C270 70 280 120 310 156M160 50C220 44 280 50 330 90','none','#5fd03a',1.8,.5)
-    s+=path('M-160 250C-60 280 40 288 130 278V390C40 396 -60 396 -160 420Z',f'url(#{i}tube)','#2fae30',1.4)+path('M88 292C82 320 84 350 90 382M50 288C30 330 34 366 56 392','none','#8fe63a',2.2,.7)
+    s+=path('M-600 170L-160 250C-60 280 40 288 130 278V390C40 396 -60 396 -160 420L-600 520Z',f'url(#{i}tube)','#2fae30',1.4)+path('M88 292C82 320 84 350 90 382M50 288C30 330 34 366 56 392','none','#8fe63a',2.2,.7)
     s+=path('M220 470L330 470C320 510 290 530 230 536C200 540 180 546 164 540C190 520 214 500 220 470Z',f'url(#{i}tube)','#1f8a28',1.2,.8)
     s+=cable('M170 40C120 36 70 20 40 70C10 130 60 150 70 180C80 216 104 240 116 196C126 160 160 146 208 160M-160 210C-40 230 40 300 46 340C50 380 20 410 -160 440',4.4,.95)
     # la esfera crece en alto lo que la pantalla en ancho; dentro, PanelPlayer dibuja las líneas que se mueven con la música
@@ -224,7 +224,7 @@ def trailer():
     i='tr'; PAGE[0]='trailer'; s=defs(i)+f'<defs><linearGradient id="{i}sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a1f2a"/><stop offset=".55" stop-color="#e8702a"/><stop offset="1" stop-color="#f7c45a"/></linearGradient><linearGradient id="{i}sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000a01" stop-opacity=".92"/></linearGradient></defs><rect x="{X0}" y="{Y0}" width="{VW}" height="{VH}" fill="url(#{i}sk)"/>'
     s+=el(690,300,150,150,'#fbe3a0',op=.9)+path('M-160 560V430H-90V380H-20V460H40V340H110V440H170V400H230V500H300V420H360V560ZM760 560V420H820V360H890V450H950V330H1030V440H1100V390H1180V560Z','#5a1c2e')
     s+='<g transform="translate(360 40) scale(6.200)"><path d="M24 100C22 70 30 50 40 40L36 24L48 32L56 20L62 34C78 40 80 60 72 70C82 80 82 92 80 100Z" fill="#1c3a30"/><path d="M40 40C34 52 30 70 32 100H24C22 70 30 50 40 40Z" fill="#2f5a46"/><circle cx="58" cy="46" r="3.500" fill="#fff3b0"/><path d="M60 60L76 58L62 66Z" fill="#f7f0e0"/></g>'
-    s+=path('M-160 600V520H-60V480H0V560H120V500H210V570H330V520H400V600H700V540H800V500H880V570H980V510H1080V560H1180V780H-160Z','#2a0f1c')+''.join(path(f'M{x} {y}h10v14h-10z','#f7c45a',op=.8) for x,y in[(-120,540),(-90,560),(20,580),(140,520),(170,540),(350,550),(740,560),(830,530),(850,560),(1010,540),(1100,580)])
+    s+=path('M-600 1000V520H-60V480H0V560H120V500H210V570H330V520H400V600H700V540H800V500H880V570H980V510H1080V560H1180V560H1700V1000Z','#2a0f1c')+''.join(path(f'M{x} {y}h10v14h-10z','#f7c45a',op=.8) for x,y in[(-120,540),(-90,560),(20,580),(140,520),(170,540),(350,550),(740,560),(830,530),(850,560),(1010,540),(1100,580)])
     s+=f'<rect x="{X0}" y="430" width="{VW}" height="330" fill="url(#{i}sh)"/>'
     s+=M('trailer-chrome')+defs(i).split('</defs>')[0][:0]
     s+=poly([(-100,66),(-80,48),(270,48),(290,68),(290,104),(272,122),(-100,122)],f'url(#{i}plate)','#5c9a1c',1.8,.92)+title(-78,82,'RITMO KAIJU',17,'#86d02a',sx=1.15)+T(-78,110,'Tráiler de lanzamiento',21,'#b9c8b4',sx=.92)
@@ -249,7 +249,7 @@ OUT['Trailer']=trailer
 WN=Warp(303,-.000265,170)
 def personalizar():
     i='pe'; PAGE[0]='look'; stretch(1.12,520); s=bg(i,yaw=-.1,ph=22,cell=.058,cx=470)+defs(i)
-    s+=path('M-160 150C-60 160 10 160 34 166C40 150 60 146 90 150L130 190V310L60 312C40 310 36 300 34 292C0 300 -60 306 -160 320Z',f'url(#{i}tube)','#3fae30',1.4)+path('M36 166C30 200 30 260 36 292M48 156C42 200 44 270 52 308M78 150V312','none','#8fe63a',2,.6)
+    s+=path('M-600 130L-160 150C-60 160 10 160 34 166C40 150 60 146 90 150L130 190V310L60 312C40 310 36 300 34 292C0 300 -60 306 -160 320L-600 350Z',f'url(#{i}tube)','#3fae30',1.4)+path('M36 166C30 200 30 260 36 292M48 156C42 200 44 270 52 308M78 150V312','none','#8fe63a',2,.6)
     # orbe
     orb=len(s)
     s+=el(790,240,166,150,f'url(#{i}glass2)','#2fae30',1.2,.9)+path('M690 140C690 100 716 74 760 70L826 78L842 124L800 158L700 176Z',f'url(#{i}leaf)','#4fd03a',1.4,.7)+path('M640 200L560 170M620 230C590 280 600 340 640 370L600 366L590 230Z',f'url(#{i}leaf)','#4fbe36',1.2,.6)+path('M700 372C760 392 850 380 900 330C880 372 820 396 760 396Z','#4fbe36',op=.4)

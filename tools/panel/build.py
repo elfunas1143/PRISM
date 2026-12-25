@@ -30,6 +30,49 @@ for fn in pages:
         if part: out[name]=out.get(name,'')+part
 # videos y ajustes comparten marco, orbe y filas
 for k in [k for k in out if k.startswith('videos-o')]: del out[k]
+def far(svg):
+    """los trazos que salen de la pantalla siguen en línea recta, para que en ventanas más altas o más anchas no se corten"""
+    import math,xml.etree.ElementTree as ET
+    def mul(a,b): return (a[0]*b[0]+a[2]*b[1],a[1]*b[0]+a[3]*b[1],a[0]*b[2]+a[2]*b[3],a[1]*b[2]+a[3]*b[3],a[0]*b[4]+a[2]*b[5]+a[4],a[1]*b[4]+a[3]*b[5]+a[5])
+    def mat(s):
+        m=(1,0,0,1,0,0)
+        for n,a in re.findall(r'(\w+)\(([^)]*)\)',s or ''):
+            v=[float(x) for x in re.split(r'[ ,]+',a.strip())]
+            if n=='matrix': m=mul(m,v)
+            elif n=='translate': m=mul(m,(1,0,0,1,v[0],v[1] if len(v)>1 else 0))
+            elif n=='scale': m=mul(m,(v[0],0,0,v[-1],0,0))
+            elif n=='rotate':
+                c,s_=math.cos(math.radians(v[0])),math.sin(math.radians(v[0])); x,y=v[1:] if len(v)>2 else (0,0)
+                m=mul(mul(m,(1,0,0,1,x,y)),mul((c,s_,-s_,c,0,0),(1,0,0,1,-x,-y)))
+        return m
+    at=lambda m,p:(m[0]*p[0]+m[2]*p[1]+m[4],m[1]*p[0]+m[3]*p[1]+m[5])
+    def out(m,p,q):
+        """acaba fuera y yendo hacia fuera: los cables que solo asoman por un borde y vuelven no se tocan"""
+        (x,y),(a,b)=at(m,p),at(m,q)
+        return x<-146 and x<a or x>1170 and x>a or y<16 and y<b or y>752 and y>b
+    def on(m,sub):
+        toks=re.findall(r'[A-Za-z]|-?\d*\.?\d+',sub); pts=[]; c='M'; k=0
+        if re.search('[^MLHVC\\d\\s.,-]',sub): return sub
+        while k<len(toks):
+            if toks[k].isalpha(): c=toks[k]; k+=1; continue
+            if c=='H': pts.append((float(toks[k]),pts[-1][1])); k+=1
+            elif c=='V': pts.append((pts[-1][0],float(toks[k]))); k+=1
+            else: pts.append((float(toks[k]),float(toks[k+1]))); k+=2
+        if len(pts)<2: return sub
+        def go(p,q):
+            d=math.hypot(p[0]-q[0],p[1]-q[1]) or 1
+            return f'{p[0]+(p[0]-q[0])/d*500:.1f} {p[1]+(p[1]-q[1])/d*500:.1f}'
+        if out(m,pts[-1],pts[-2]): sub+='L'+go(pts[-1],pts[-2])
+        if out(m,pts[0],pts[1]): sub='M'+go(pts[0],pts[1])+'L'+sub[1:]
+        return sub
+    root=ET.fromstring('<svg>'+svg+'</svg>')
+    def walk(e,m):
+        m=mul(m,mat(e.get('transform')))
+        if e.tag=='path' and 'Z' not in e.get('d'): e.set('d',''.join(on(m,s) for s in re.findall('M[^M]*',e.get('d'))))
+        for c in e: walk(c,m)
+    walk(root,(1,0,0,1,0,0))
+    return ''.join(ET.tostring(c,encoding='unicode') for c in root).replace(' />','/>')
+out={n:far(p) for n,p in out.items()}
 text=''
 for n,p in out.items():
     ids=sorted(set(re.findall(r'url\(#(.*?)\)',p)))
