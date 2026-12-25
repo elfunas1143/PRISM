@@ -39,6 +39,8 @@ public partial class ProfilesScreen
                     await wait(0.1);
             }
             await shot(name, delay);
+            float Peak(string bus) => AudioServer.GetBusPeakVolumeLeftDb(AudioServer.GetBusIndex(bus), 0);
+            GD.Print($"Panel sound in {name}: ambience {(_panel.Sounds!.Sounding ? "on" : "off")}, {Peak(AmbientMusic.Bus):0} dB; focus {GetWindow().HasFocus()}.");
         }
 
         if (set == "panel")

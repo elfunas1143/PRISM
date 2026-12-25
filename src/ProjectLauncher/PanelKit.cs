@@ -448,7 +448,9 @@ public partial class PanelSounds : Node
 {
     private const int Rate = 32000;
     /// <summary>The level of every original against the rest of the launcher; between them they keep the original's balance.</summary>
-    private const float OriginalDb = -6, CueDb = -13;
+    private const float OriginalDb = -9, CueDb = -13;
+    /// <summary>The ambient volume starts at 30 % and the interface's at 70 %: with this, both keep the original's balance as they come.</summary>
+    private const float AmbienceDb = OriginalDb + 7;
     private static readonly Dictionary<PanelCue, AudioStreamWav> Streams = [];
     private static readonly Dictionary<string, AudioStream?> Originals = [];
     private static AudioStreamWav? _hum;
@@ -526,7 +528,7 @@ public partial class PanelSounds : Node
         return Originals[name] = stream;
     }
 
-    private readonly AudioStreamPlayer[] _players = [new(), new(), new()];
+    private readonly AudioStreamPlayer[] _players = [new(), new(), new(), new(), new(), new()];
     private readonly AudioStreamPlayer _background = new() { Name = "PanelAmbience", Bus = AmbientMusic.Bus, VolumeDb = -80 };
     private readonly AudioStreamPlayer _event = new() { Name = "PanelAmbientEvent", Bus = AmbientMusic.Bus };
     private readonly double[] _waits = [.. Occasional.Select(Wait)];
@@ -592,10 +594,12 @@ public partial class PanelSounds : Node
             // Another one each time the panel comes back, as the original.
             var found = Load(Backgrounds[Random.Shared.Next(Backgrounds.Length)]);
             original = found is not null;
+            if (found is AudioStreamOggVorbis endless)
+                endless.Loop = true;
             _background.Stream = found ?? (_hum ??= Hum());
             _background.Play();
         }
-        float level = on ? original ? OriginalDb + Mathf.LinearToDb(0.95f) : -34 : -80;
+        float level = on ? original ? AmbienceDb + Mathf.LinearToDb(0.95f) : -34 : -80;
         // Two seconds to come in or out.
         _background.VolumeDb = Mathf.MoveToward(Math.Max(_background.VolumeDb, on ? -50 : -80), level, (float)delta * 25);
         if (!on)
@@ -617,7 +621,7 @@ public partial class PanelSounds : Node
             _waits[group] = Wait(Occasional[group]);
             if (Load(files[Random.Shared.Next(files.Length)]) is not { } sound)
                 continue;
-            (_event.Stream, _event.VolumeDb) = (sound, OriginalDb + Mathf.LinearToDb(volume));
+            (_event.Stream, _event.VolumeDb) = (sound, AmbienceDb + Mathf.LinearToDb(volume));
             _event.Play();
         }
     }
