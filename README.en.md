@@ -19,6 +19,8 @@ PRISM does not include games or emulators. The [user guide](docs/USER_GUIDE.en.m
 
 ## Twelve ways to see your collection
 
+PRISM 2.0 adds Dashboard X, Channels, Spiral, Spectrum, Towers, Cube, Square, Ship and Bubbles. Turn them on in **Settings › Interfaces**.
+
 Pick your favourite and switch whenever you like. Your games are the same in all of them.
 
 ### Grid
@@ -66,6 +68,8 @@ Each one has its own menu, music player, trailers and start animation.
 </table>
 
 You can change the colours, background and sounds of each one in its settings. The start animations can be turned off.
+
+The download includes PRISM's navigation sounds. Console recordings are optional. Startup animations play silently when those recordings are missing.
 
 ## Your games
 

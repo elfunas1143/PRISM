@@ -19,6 +19,8 @@ PRISM no incluye juegos ni emuladores. Puedes ver las novedades en el [registro 
 
 ## Doce formas de ver tu colección
 
+PRISM 2.0 añade Panel X, Canales, Espiral, Espectro, Torres, Cubo, Plaza, Nave y Burbujas. Actívalas en **Ajustes › Interfaces**.
+
 Elige la que más te guste y cambia cuando quieras. Tus juegos son los mismos en todas.
 
 ### Cuadrícula
@@ -66,6 +68,8 @@ Cada una tiene su propio menú, su reproductor de música, sus tráileres y su a
 </table>
 
 En los ajustes de cada una puedes cambiar los colores, el fondo y los sonidos. Las animaciones de inicio se pueden desactivar.
+
+La descarga incluye los efectos de navegación de PRISM. Las grabaciones de las consolas son opcionales y las animaciones de inicio se reproducen en silencio cuando faltan.
 
 ## Tus juegos
 
