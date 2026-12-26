@@ -138,25 +138,47 @@ public partial class ProfilesScreen
                     var area = new Rect2(90 + place % 5 * 252, 160 + place / 5 * 182, 252, 176);
                     float warm = Place(canvas, index, area);
                     var middle = area.GetCenter();
-                    float swing = Deck.Still ? 0.35f * warm : MathF.Sin(Clock * MathF.PI / 2) * 0.96f * warm, size = 104 * (1 + 0.42f * warm), wide = size * MathF.Cos(swing);
+                    var game = shown.Id == Games[index].Id && turn == 1 ? shown : Games[index];
+                    var picture = turn == 1 ? Deck.Large(game) : Deck.Tile(game);
+                    // The whole picture, with its own shape: a tall cover stays tall and nothing is cut off.
+                    var shape = picture?.GetSize() ?? Vector2.One;
+                    shape *= Math.Min(176 / Math.Max(1, shape.X), 136 / Math.Max(1, shape.Y)) * (1 + 0.22f * warm);
+                    float swing = Deck.Still ? 0 : MathF.Sin(Clock * MathF.PI / 2) * 0.7f * warm, wide = shape.X * MathF.Cos(swing);
                     middle.Y += Deck.Still ? 0 : MathF.Sin(Clock * 1.1f + index * 1.3f) * 4;
                     if (!Skin.Contrast)
-                        Light(canvas, middle.X, middle.Y + size * 0.62f, size * 0.62f, size * 0.2f, new Color(0.08f, 0.06f, 0.2f, 0.75f));
+                        Light(canvas, middle.X, middle.Y + shape.Y / 2 + 10, shape.X * 0.6f, 20, new Color(0.08f, 0.06f, 0.2f, 0.75f));
                     if (warm > 0.02f)
                         if (Skin.Contrast)
-                            canvas.Edge(new Rect2(middle.X - size / 2, middle.Y - size / 2, size, size).Grow(8), 6, 6, Colors.Yellow);
+                            canvas.Edge(new Rect2(middle - shape / 2, shape).Grow(8), 6, 6, Colors.Yellow);
                         else
-                            Light(canvas, middle.X, middle.Y, size * 1.05f, size * 1.05f, new Color(1, 1, 1, 0.55f * warm));
-                    // The side of the piece, seen while it turns.
-                    float side = MathF.Sin(swing) * size * 0.1f;
-                    if (Math.Abs(side) > 0.5f)
-                        canvas.Fill(new Rect2(side > 0 ? middle.X - wide / 2 - side : middle.X + wide / 2, middle.Y - size / 2 + 2, Math.Abs(side), size - 4), 0, ["e4e6f4", "8c8fb4"]);
-                    Tile(canvas, shown.Id == Games[index].Id && turn == 1 ? shown : Games[index], new Rect2(middle.X - wide / 2, middle.Y - size / 2, wide, size), large: turn == 1);
-                    if (turn == 0 && !Skin.Contrast)
-                        canvas.Fill(new Rect2(middle.X - wide / 2, middle.Y - size / 2, wide, size), 0, new Color(0.1f, 0.08f, 0.25f, 0.2f));
+                            Light(canvas, middle.X, middle.Y, shape.X * 0.5f + 78, shape.Y * 0.5f + 78, new Color(1, 1, 1, 0.55f * warm));
+                    var face = new Rect2(middle.X - wide / 2, middle.Y - shape.Y / 2, wide, shape.Y);
+                    // The side of the piece, seen while it turns; an icon with its own outline has none.
+                    float side = MathF.Sin(swing) * 14;
+                    if (Math.Abs(side) > 0.5f && (picture is null || Solid(picture)))
+                        canvas.Fill(new Rect2(side > 0 ? face.Position.X - side : face.End.X, face.Position.Y + 2, Math.Abs(side), shape.Y - 4), 0, ["e4e6f4", "8c8fb4"]);
+                    // Turning, it narrows whole.
+                    if (picture is null)
+                        Tile(canvas, game, face);
+                    else
+                        canvas.Picture(picture, face, part: new Rect2(0, 0, 1, 1));
                 }
             ScrollMark(canvas, List, new Rect2(1376, 176, 6, 520));
             BackPlate(canvas, new Rect2(70, 716, 170, 54));
+        }
+
+        private readonly Dictionary<Texture2D, bool> _solid = [];
+
+        /// <summary>The picture fills its square, up to the corners.</summary>
+        private bool Solid(Texture2D picture)
+        {
+            if (_solid.TryGetValue(picture, out bool solid))
+                return solid;
+            using var image = picture.GetImage();
+            if (image.IsCompressed())
+                image.Decompress();
+            var (right, foot) = (image.GetWidth() - 1, image.GetHeight() - 1);
+            return _solid[picture] = new[] { image.GetPixel(0, 0), image.GetPixel(right, 0), image.GetPixel(0, foot), image.GetPixel(right, foot) }.All(corner => corner.A > 0.9f);
         }
     }
 

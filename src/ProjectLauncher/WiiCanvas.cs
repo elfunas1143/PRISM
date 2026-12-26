@@ -44,7 +44,9 @@ public partial class WiiCanvas : Control
 {
     private sealed record Spot(string Key, string Label, Rect2 Area, Transform2D Back, Action? Press, WiiCue Cue, bool Mouse, bool Drag)
     {
-        public Vector2 Middle { get; init; }
+        public Vector2 Middle => Bounds.GetCenter();
+        /// <summary>The place as it is seen, moved and grown with its group.</summary>
+        public Rect2 Bounds { get; init; }
         public bool Has(Vector2 at) => Area.HasPoint(Back * at);
     }
 
@@ -57,6 +59,7 @@ public partial class WiiCanvas : Control
     private Spot? _held;
     private Vector2 _heldFrom, _mouse = new(-1, -1);
     private bool _dragging;
+    private ulong _missing;
 
     public WiiInk Ink { get; set; } = WiiInk.Usual;
     public float TextSize { get; set; } = 1;
@@ -91,6 +94,8 @@ public partial class WiiCanvas : Control
         _last.Clear();
         QueueRedraw();
     }
+    /// <summary>Where each place that the controller can reach is, for the checks of the way through a page.</summary>
+    internal IEnumerable<(string Key, Vector2 Middle, Vector2 Size)> Places => _last.Where(spot => !spot.Mouse).Select(spot => (spot.Key, spot.Middle, spot.Bounds.Size));
     public Vector2 MiddleOf(string key) => _last.Find(spot => spot.Key == key)?.Middle ?? Vector2.Zero;
 
     public WiiCanvas()
@@ -113,8 +118,15 @@ public partial class WiiCanvas : Control
         DrawSetTransformMatrix(Transform2D.Identity);
         _last = _spots;
         var chosen = _last.Find(spot => spot.Key == Selected);
-        if (chosen is null && _last.Find(spot => !spot.Mouse) is { } first)
-            (Selected, chosen) = (first.Key, first);
+        // What was chosen may still be coming in, moving. If it is no longer there, what is nearest to where it was.
+        if (chosen is not null || Selected.Length == 0)
+            _missing = 0;
+        else if (_missing == 0)
+            _missing = Time.GetTicksMsec();
+        if (chosen is null && Selected.Length > 0 && Time.GetTicksMsec() - _missing < 400)
+            Callable.From(QueueRedraw).CallDeferred();
+        else if (chosen is null && _last.Where(spot => !spot.Mouse).MinBy(spot => spot.Middle.DistanceSquaredTo(SelectedArea.GetCenter())) is { } near)
+            (Selected, chosen) = (near.Key, near);
         if (chosen is not null)
             SelectedArea = chosen.Back.AffineInverse() * chosen.Area;
     }
@@ -387,7 +399,7 @@ public partial class WiiCanvas : Control
     {
         if (Asleep)
             return false;
-        _spots.Add(new(key, label, area, _at.AffineInverse(), press, cue, mouse, drag) { Middle = _at * area.GetCenter() });
+        _spots.Add(new(key, label, area, _at.AffineInverse(), press, cue, mouse, drag) { Bounds = _at * area });
         return Lit && Selected == key;
     }
 
@@ -410,35 +422,54 @@ public partial class WiiCanvas : Control
         }
     }
 
+    /// <summary>
+    /// What it costs to go from one place to another in a direction, measured between their edges: first what is straight
+    /// ahead. Left and right stay at their height; up and down go to the next thing there is, even to one side. Null when it is not that way.
+    /// </summary>
+    internal static float? Cost(Rect2 from, Rect2 to, int x, int y)
+    {
+        (float start, float end, float side, float length, Vector2 middle, Vector2 other) = (0, 0, 0, 0, from.GetCenter(), to.GetCenter());
+        if (x != 0)
+            (start, end, side, length) = (x > 0 ? from.End.X : -from.Position.X, x > 0 ? to.Position.X : -to.End.X, Math.Max(from.Position.Y - to.End.Y, to.Position.Y - from.End.Y), Math.Min(from.Size.X, to.Size.X));
+        else
+            (start, end, side, length) = (y > 0 ? from.End.Y : -from.Position.Y, y > 0 ? to.Position.Y : -to.End.Y, Math.Max(from.Position.X - to.End.X, to.Position.X - from.End.X), Math.Min(from.Size.Y, to.Size.Y));
+        float ahead = end - start, along = x != 0 ? (other.X - middle.X) * x : (other.Y - middle.Y) * y, across = Math.Abs(x != 0 ? other.Y - middle.Y : other.X - middle.X);
+        // Beside it, or under it, is not further on.
+        if (along < 12 || ahead < -length * 0.45f)
+            return null;
+        (ahead, side) = (Math.Max(0, ahead), Math.Max(0, side));
+        if (x != 0 && side > Math.Max(16, ahead * 0.6f))
+            return null;
+        return ahead + side * (x != 0 ? 3 : 0.8f) + across * 0.12f;
+    }
+
+    /// <summary>One place is that way from another.</summary>
+    public bool Ahead(string from, string to, int x, int y) => _last.Find(spot => spot.Key == from) is { } start && _last.Find(spot => spot.Key == to) is { } end && Cost(start.Bounds, end.Bounds, x, y) is not null;
+
     /// <summary>The nearest place that way; false when there is none.</summary>
     public bool Go(int x, int y)
     {
         var from = _last.Find(spot => spot.Key == Selected);
-        if (from is null)
-            return false;
+        if (from is null or { Mouse: true })
+        {
+            // From something that is gone, or that is only for the mouse, to what is nearest.
+            var middle = (from?.Bounds ?? _base * SelectedArea).GetCenter();
+            if (_last.Where(spot => !spot.Mouse).MinBy(spot => spot.Middle.DistanceSquaredTo(middle)) is not { } near)
+                return false;
+            Choose(near.Key);
+            return true;
+        }
         if (!Lit)
         {
             Lit = true;
             Chosen?.Invoke();
             return true;
         }
-        var way = new Vector2(x, y);
         Spot? best = null;
         float least = float.MaxValue;
         foreach (var spot in _last)
-        {
-            if (spot.Mouse || spot == from)
-                continue;
-            var apart = spot.Middle - from.Middle;
-            float along = apart.Dot(way), across = Math.Abs(apart.Dot(way.Orthogonal()));
-            if (along < 12)
-                continue;
-            float cost = along + across * 2.4f;
-            if (across > along * 2.6f)
-                cost += 900;
-            if (cost < least)
+            if (!spot.Mouse && spot != from && Cost(from.Bounds, spot.Bounds, x, y) is { } cost && cost < least)
                 (best, least) = (spot, cost);
-        }
         if (best is null)
             return false;
         Choose(best.Key);

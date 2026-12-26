@@ -38,7 +38,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Cualquier botón la salta. Se desactivan en Ajustes › Interfaces, y tampoco salen con «Reducir movimiento».
 
 ### Seis interfaces de consola
-- **Espectro**, inspirada en la PlayStation: bandas de colores, tarjetas de memoria para tus juegos y un visor con cinco efectos que se mueven con la música. Tiene menú azul y menú gris.
+- **Espectro**, inspirada en la PlayStation: bandas de colores, una tarjeta de memoria para tus juegos y un visor con cinco efectos que se mueven con la música. Tiene menú azul y menú gris.
 - **Torres**, inspirada en la PlayStation 2: las luces que giran, los juegos flotando en la niebla y una ciudad donde cada juego es una torre, más alta cuantas más horas has jugado.
 - **Cubo**, inspirada en la GameCube: un cubo de cristal con tus secciones en sus caras, y un calendario con lo que has jugado cada día.
 - **Plaza**, inspirada en la Wii U: tus juegos en cuadros, un inicio rápido con los últimos y una plaza llena de gente alrededor de ellos.
@@ -46,6 +46,8 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - **Burbujas**, inspirada en la PlayStation Vita: tus juegos en burbujas, una ventana para cada uno que se despega por la esquina y una pantalla de bloqueo.
 - Cada una tiene un reproductor de música con su propio aspecto, y uno de tráileres con pantalla completa.
 - En los ajustes de cada una cambias el color, el fondo, el movimiento, el reloj y los sonidos.
+- Con el mando o las flechas, cada dirección lleva a lo que se ve hacia ese lado, también al moverte deprisa.
+- En Torres, la imagen de cada juego se ve entera, sin recortes.
 
 ### Música en las interfaces
 - El panel rápido de música (R3 o F5) se abre en todas las interfaces, con el aspecto de cada una: lo que suena, la cola y tu música.

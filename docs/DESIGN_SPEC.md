@@ -234,6 +234,10 @@ Donde contradigan a otros apartados, mandan estas.
 - En Plaza y Burbujas, el menú es la biblioteca. En Burbujas, confirmar abre la ventana del juego y ahí se inicia.
 - El reproductor de música del Cubo es siempre verde, elijas el color que elijas.
 
+- **Navegación (2026-12-25):** en los lienzos, izquierda y derecha se quedan a la misma altura; arriba y abajo van a lo siguiente que haya, aunque esté a un lado. Primero, lo que está justo enfrente. Lo que solo repite otro botón (el vídeo de fondo) es solo para el ratón. Al pasar de página se conserva la fila.
+- **Espectro y Cubo, juegos (instrucción del usuario, 2026-12-25):** una sola tarjeta de memoria a lo ancho, no dos. Favoritos y Recientes son grupos, que se cambian con el botón del grupo o LB / RB.
+- **Torres, juegos (instrucción del usuario, 2026-12-25):** la imagen de cada juego se ve entera y con su proporción, también al girar; no se recorta.
+
 ### Reproductores de música de las interfaces de consola
 
 Instrucción del usuario (2026-12-25): de Canales en adelante, reproductores más parecidos a los de las tres primeras interfaces, distintos entre sí, con todas las opciones y fáciles con mando. El del Panel X no se toca. R3 abre en todas, también en el Panel X, el panel de las tres primeras con el aspecto de cada una.

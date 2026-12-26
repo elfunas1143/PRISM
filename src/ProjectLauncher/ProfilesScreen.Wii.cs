@@ -914,7 +914,8 @@ public partial class ProfilesScreen
                 var tile = _tiles[index];
                 bool here = page == _page, chosen = false;
                 var area = new Rect2(at, new Vector2(288, 158));
-                if (here && Math.Abs(_at - _page) < 0.4f)
+                // Also while the page turns: without its place, the choice would go to something else.
+                if (here)
                     chosen = canvas.Target(tile.Name, area, tile.Title, () => Enter(tile, area), WiiCue.Open, drag: true);
                 float warm = canvas.Warm(tile.Name, chosen);
                 bool carried = tile.Name == _lifted;

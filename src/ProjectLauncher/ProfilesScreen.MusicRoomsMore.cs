@@ -372,7 +372,7 @@ public partial class ProfilesScreen
         public override void Draw(WiiCanvas canvas) => Room.Draw(canvas);
         public override void Entered() => Room.Entered();
         public override void Tick(double delta) => Room.Tick(delta);
-        public override bool Move(int x, int y) => Room.Move(x, y);
+        public override bool Move(int x, int y) => Room.Move(x, y) || y < 0 && CardOpens && Go("card");
         public override bool Back() => Room.Back();
         public override bool Turn(int step) => Room.Turn(step);
         public override void Scroll(int step) => Room.Scroll(step);
@@ -459,10 +459,10 @@ public partial class ProfilesScreen
         {
             Spiral(canvas, 720, 440, 262, 24, Contrast ? new Color("333333") : new Color("f08a1c", 0.22f));
             // Those behind first.
-            foreach (int index in Enumerable.Range(Math.Max(0, (int)_place - 4), 10).Where(index => index < Shown.Count).OrderByDescending(index => Math.Abs(index - _place)))
+            foreach (int index in Enumerable.Range(Math.Max(0, (int)_place - 4), 10).Append(Records.At).Distinct().Where(index => index < Shown.Count).OrderByDescending(index => Math.Abs(index - _place)))
             {
                 float off = index - _place, turn = off * 0.52f;
-                if (Math.Abs(turn) > 2)
+                if (Math.Abs(turn) > 2 && index != Records.At)
                     continue;
                 float near = (1 + MathF.Cos(turn)) / 2, half = Mathf.Lerp(48, 158, near * near), x = 720 + MathF.Sin(turn) * 520, y = 452 - (1 - MathF.Cos(turn)) * 112 - 40 * near;
                 var record = Shown[index];

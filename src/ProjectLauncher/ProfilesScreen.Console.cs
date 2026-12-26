@@ -938,11 +938,12 @@ public partial class ProfilesScreen
                         Canvas.Choose(list.Key);
                         return true;
                     }
+            string from = Canvas.Selected;
             if (!Canvas.Go(x, y))
                 return false;
             // Coming back to a list is coming back to its chosen place.
             foreach (var list in Lists)
-                if (Returns(list) && list.Of(Canvas.Selected) is not null && Canvas.Keys.Contains(list.Key))
+                if (Returns(list) && list.Of(Canvas.Selected) is not null && Canvas.Keys.Contains(list.Key) && Canvas.Ahead(from, list.Key, x, y))
                     Canvas.Choose(list.Key);
             return true;
         }

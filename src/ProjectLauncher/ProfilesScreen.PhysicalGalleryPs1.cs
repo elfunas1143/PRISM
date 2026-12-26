@@ -532,6 +532,8 @@ public partial class ProfilesScreen
                     {
                         if (set.StartsWith("console-intro-", StringComparison.Ordinal))
                             await IntroPictures(profile, set["console-intro-".Length..], output);
+                        else if (set.StartsWith("console-paths-", StringComparison.Ordinal))
+                            await PathPictures(profile, ids, generated, set, output, Wait);
                         else if (set.StartsWith("console-players-", StringComparison.Ordinal))
                             await PlayerPictures(profile, set, Shot, Wait);
                         else

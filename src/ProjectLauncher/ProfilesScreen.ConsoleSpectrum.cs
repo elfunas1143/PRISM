@@ -258,78 +258,30 @@ public partial class ProfilesScreen
         }
     }
 
-    // ---- Two memory cards: the group chosen and another with the favourites or what was played last --------------------
+    // ---- A memory card: every game in its square --------------------------------------------------------------------
 
-    private abstract class ConsoleCards : ConsoleGames
+    private abstract class ConsoleCard(ConsoleDeck deck, long game, string shelf, int columns, int rows) : ConsoleGames(deck, game, shelf, columns, rows)
     {
-        protected ConsoleList Second { get; }
-        protected IReadOnlyList<GameEntry> SecondGames { get; }
-        protected string SecondName { get; }
-        private bool _second;
-
-        protected ConsoleCards(ConsoleDeck deck, long game, string shelf, int columns, int rows) : base(deck, game, shelf, columns, rows)
+        /// <summary>The games of the card, each in its square, and the empty ones.</summary>
+        protected void Squares(WiiCanvas canvas, float x, float y, float size, float gap, Action<Rect2, GameEntry?, float> square)
         {
-            var favourites = deck.Games.Where(item => item.Personal.Favorite).ToArray();
-            SecondGames = favourites.Length > 0 ? favourites : [.. deck.Games.Where(item => deck.Launched.ContainsKey(item.Id)).OrderByDescending(item => deck.Launched[item.Id])];
-            SecondName = favourites.Length > 0 ? T("Favoritos", "Favourites") : T("Recientes", "Recent");
-            Second = new ConsoleList("s", columns, rows) { Count = SecondGames.Count };
-            Lists.Add(Second);
-        }
-
-        public override GameEntry? Game => _second ? SecondGames.ElementAtOrDefault(Second.At) : base.Game;
-        public override Rect2? Selection => Second.Of(Canvas.Selected) is not null ? Canvas.SelectedArea : base.Selection;
-        public override string Spoken => Second.Of(Canvas.Selected) is not null && Game is { } game ? $"{game.Title}. {Deck.About(game)}. {Deck.Hours(game)}" : base.Spoken;
-        protected override bool Returns(ConsoleList list) => true;
-
-        protected void SyncCards(WiiCanvas canvas)
-        {
-            List.Sync(canvas);
-            Second.Sync(canvas);
-            if (List.Of(canvas.Selected) is not null || canvas.Selected == "group")
-                _second = false;
-            else if (Second.Of(canvas.Selected) is not null)
-                _second = true;
-        }
-
-        /// <summary>The games of one of the cards, each in its square, and the empty ones.</summary>
-        protected void Squares(WiiCanvas canvas, bool second, float x, float y, float size, float gap, Action<Rect2, GameEntry?, float> square)
-        {
-            var (list, games) = second ? (Second, SecondGames) : (List, Games);
-            int chosen = -1;
+            // The chosen one goes over the others.
             for (int turn = 0; turn < 2; turn++)
-                for (int slot = 0; slot < list.Room; slot++)
+                for (int slot = 0; slot < List.Room; slot++)
                 {
-                    int index = list.From + slot;
-                    var area = new Rect2(x + slot % list.Columns * (size + gap), y + slot / list.Columns * (size + gap), size, size);
-                    if (index >= games.Count)
-                    {
-                        if (turn == 0)
-                            square(area, null, 0);
+                    int index = List.From + slot;
+                    if ((index == List.At && Games.Count > 0) != (turn == 1))
                         continue;
-                    }
-                    if (turn == 1 && index != chosen)
-                        continue;
-                    var game = games[index];
-                    string key = list.Prefix + index;
-                    if (turn == 0)
-                    {
-                        bool on = canvas.Target(key, area, game.Title, () => Deck.Launch(game), WiiCue.Label);
-                        float warm = canvas.Warm(key, on || second == _second && index == list.At && List.Of(canvas.Selected) is null && Second.Of(canvas.Selected) is null);
-                        if (warm > 0.02f && index == list.At)
-                        {
-                            // The chosen one goes over the others.
-                            chosen = index;
-                            continue;
-                        }
-                        square(area, game, warm);
-                    }
-                    else
-                        square(area, game, canvas.Warm(key, true));
+                    var area = new Rect2(x + slot % List.Columns * (size + gap), y + slot / List.Columns * (size + gap), size, size);
+                    if (index < Games.Count)
+                        square(area, Games[index], Place(canvas, index, area));
+                    else if (turn == 0)
+                        square(area, null, 0);
                 }
         }
     }
 
-    private sealed class SpectrumGames(ConsoleDeck deck, long game, string shelf) : ConsoleCards(deck, game, shelf, 4, 5)
+    private sealed class SpectrumGames(ConsoleDeck deck, long game, string shelf) : ConsoleCard(deck, game, shelf, 8, 4)
     {
         private SpectrumSkin Own => (SpectrumSkin)Skin;
         protected override Func<ConsoleDeck, ConsolePage> Remake()
@@ -340,17 +292,27 @@ public partial class ProfilesScreen
 
         public override void Draw(WiiCanvas canvas)
         {
-            SyncCards(canvas);
+            List.Sync(canvas);
             SpectrumWord(Deck, "group", new Rect2(40, 36, 400, 90), Group, 0, () => TurnGroup(1), 34, WiiCue.Page);
-            Own.Splash(canvas, new Rect2(1000, 36, 400, 90), SecondName, 34, 1, 0);
-            Cards(false, 62);
-            Cards(true, 1022);
-            Skin.Panel(canvas, new Rect2(520, 50, 400, 62));
-            canvas.Text(720, 81, "MEMORY CARD", 29, Colors.White, WiiAlign.Middle, bold: true);
-            SpectrumWord(Deck, "start", new Rect2(500, 150, 440, 96), StartName, 0, () => { if (Game is { } game) Deck.Launch(game); }, 40, WiiCue.Label);
-            SpectrumWord(Deck, "trailer", new Rect2(500, 256, 440, 96), T("Tráiler", "Trailer"), 1, () => { if (Game is { } game) Deck.Watch(game); }, 40);
-            SpectrumWord(Deck, "options", new Rect2(500, 362, 440, 96), T("Opciones", "Options"), 2, () => Extra(), 40);
-            SpectrumWord(Deck, "back", new Rect2(500, 468, 440, 96), T("Salir", "Exit"), 3, Deck.Close, 40, WiiCue.Back);
+            canvas.Text(974, 81, Games.Count == 1 ? T("1 juego", "1 game") : T($"{Games.Count} juegos", $"{Games.Count} games"), 26, Skin.Soft, WiiAlign.Right);
+            Squares(canvas, 62, 142, 103, 13, (area, game, warm) =>
+            {
+                canvas.Fill(area, 0, Skin.C("050532", 0.6f));
+                if (game is not null)
+                    Tile(canvas, game, area.Grow(-2), large: warm > 0.5f);
+                canvas.Edge(area, 0, 3, Skin.I("3a40b4"));
+                if (warm < 0.02f)
+                    return;
+                bool blink = Deck.Still || Clock * 4 % 2 < 1.3f;
+                canvas.Edge(area.Grow(3), 0, 7, Skin.Focus with { A = warm * (blink ? 1 : 0.55f) });
+            });
+            ScrollMark(canvas, List, new Rect2(988, 142, 6, 451));
+            Skin.Panel(canvas, new Rect2(1030, 50, 348, 62));
+            canvas.Text(1204, 81, "MEMORY CARD", 29, Colors.White, WiiAlign.Middle, bold: true);
+            SpectrumWord(Deck, "start", new Rect2(1014, 146, 380, 96), StartName, 0, () => { if (Game is { } game) Deck.Launch(game); }, 40, WiiCue.Label);
+            SpectrumWord(Deck, "trailer", new Rect2(1014, 262, 380, 96), T("Tráiler", "Trailer"), 1, () => { if (Game is { } game) Deck.Watch(game); }, 40);
+            SpectrumWord(Deck, "options", new Rect2(1014, 378, 380, 96), T("Opciones", "Options"), 2, () => Extra(), 40);
+            SpectrumWord(Deck, "back", new Rect2(1014, 494, 380, 96), T("Salir", "Exit"), 3, Deck.Close, 40, WiiCue.Back);
             Skin.Panel(canvas, new Rect2(62, 630, 1316, 122));
             if (Game is not { } shown)
             {
@@ -362,23 +324,6 @@ public partial class ProfilesScreen
             canvas.Text(204, 718, Deck.About(shown), 22, Skin.Soft, max: 830);
             canvas.Text(1354, 670, Deck.Hours(shown), 26, Colors.White, WiiAlign.Right, bold: true, max: 300);
             canvas.Text(1354, 716, Deck.Last(shown), 21, Skin.Soft, WiiAlign.Right, max: 300);
-
-            void Cards(bool second, float x)
-            {
-                Squares(canvas, second, x, 142, 80, 12, (area, game, warm) =>
-                {
-                    canvas.Fill(area, 0, Skin.C("050532", 0.6f));
-                    if (game is not null)
-                        Tile(canvas, game, area.Grow(-2));
-                    canvas.Edge(area, 0, 3, Skin.I("3a40b4"));
-                    if (warm < 0.02f)
-                        return;
-                    bool blink = Deck.Still || Clock * 4 % 2 < 1.3f;
-                    canvas.Edge(area.Grow(3), 0, 7, Skin.Focus with { A = warm * (blink ? 1 : 0.55f) });
-                });
-                if (second && SecondGames.Count == 0)
-                    canvas.Words(1200, 340, 320, T("Aquí saldrán tus favoritos.", "Your favourites will be here."), 24, Colors.White, 3);
-            }
         }
     }
 

@@ -87,9 +87,10 @@ public partial class ProfilesScreen
         {
             if (!Canvas.Lit)
                 return Canvas.Go(x, y);
-            string to = x > 0 ? Canvas.Selected == "calendar" ? "settings" : "calendar" : x < 0 ? Canvas.Selected == "settings" ? "calendar" : "films" : y < 0 ? "games" : Canvas.Selected == "music" ? "settings" : "music";
-            if (Canvas.Selected == "settings" && y < 0)
-                to = "music";
+            // The settings are in the corner, under the calendar and beside the music.
+            if (Canvas.Selected == "settings")
+                return (x < 0 || y < 0) && Go(y < 0 ? "calendar" : "music");
+            string to = x > 0 ? Canvas.Selected == "calendar" ? "settings" : "calendar" : x < 0 ? "films" : y < 0 ? "games" : Canvas.Selected == "music" ? "settings" : "music";
             return to != Canvas.Selected && Go(to);
         }
 
@@ -169,7 +170,7 @@ public partial class ProfilesScreen
         }
     }
 
-    private sealed class CubeGames(ConsoleDeck deck, long game, string shelf) : ConsoleCards(deck, game, shelf, 5, 4)
+    private sealed class CubeGames(ConsoleDeck deck, long game, string shelf) : ConsoleCard(deck, game, shelf, 9, 3)
     {
         protected override Func<ConsoleDeck, ConsolePage> Remake()
         {
@@ -179,15 +180,23 @@ public partial class ProfilesScreen
 
         public override void Draw(WiiCanvas canvas)
         {
-            SyncCards(canvas);
-            canvas.Text(104, 66, "A", 44, Colors.White, bold: true);
-            GroupPlate(canvas, new Rect2(160, 40, 400, 52), 24);
-            canvas.Text(884, 66, "B", 44, Colors.White, bold: true);
-            canvas.Text(1120, 66, SecondName, 26, Skin.Soft, WiiAlign.Middle, max: 300);
-            canvas.Text(1380 - 40, 66, SecondGames.Count.ToString(), 26, Colors.White, WiiAlign.Right, bold: true);
-            canvas.Fill(new Rect2(719, 108, 2, 460), 0, Skin.S("6b79ff00", "6b79ff@.5", "6b79ff00"));
-            Card(false, 68);
-            Card(true, 828);
+            List.Sync(canvas);
+            GroupPlate(canvas, new Rect2(98, 40, 480, 56), 27);
+            Squares(canvas, 98, 124, 124, 16, (area, game, warm) =>
+            {
+                using var _ = canvas.Group(alpha: game is null ? 0.5f : 1);
+                canvas.Fill(area, 0, warm > 0.02f ? Skin.C("282e78").Lerp(Skin.I("6b79ff"), warm) : Skin.C("282e78", 0.6f));
+                canvas.Edge(area, 0, 2, Skin.I("4c56b8"));
+                if (game is null)
+                    return;
+                if (warm > 0.02f)
+                    canvas.Edge(area.Grow(3), 0, 5, Skin.Focus with { A = warm });
+                float beat = Deck.Still ? 0.5f : 0.5f - 0.5f * MathF.Cos(Clock * MathF.PI);
+                using var over = canvas.Group(area.GetCenter().X, area.GetCenter().Y, 1 + warm * (0.05f + 0.19f * beat), warm * (beat - 0.4f) * 0.13f);
+                canvas.Fill(new Rect2(-55, -50, 110, 110), 0, new Color("1a1d52"));
+                Tile(canvas, game, new Rect2(-55, -55, 110, 110), large: warm > 0.5f);
+            });
+            ScrollMark(canvas, List, new Rect2(1362, 124, 6, 404));
             var foot = new Rect2(110, 596, 1220, 124);
             Skin.Panel(canvas, foot);
             if (Game is not { } shown)
@@ -207,21 +216,6 @@ public partial class ProfilesScreen
             canvas.Text(1210, 676, Deck.Last(shown), 23, Colors.White, WiiAlign.Middle, bold: true, max: 220);
             BackPlate(canvas, new Rect2(110, 734, 150, 48));
             Press(canvas, "options", new Rect2(276, 734, 180, 48), T("Opciones", "Options"), T("Opciones", "Options"), () => Extra());
-
-            void Card(bool second, float x) => Squares(canvas, second, x, 112, 96, 16, (area, game, warm) =>
-            {
-                using var _ = canvas.Group(alpha: game is null ? 0.5f : 1);
-                canvas.Fill(area, 0, warm > 0.02f ? Skin.C("282e78").Lerp(Skin.I("6b79ff"), warm) : Skin.C("282e78", 0.6f));
-                canvas.Edge(area, 0, 2, Skin.I("4c56b8"));
-                if (game is null)
-                    return;
-                if (warm > 0.02f)
-                    canvas.Edge(area.Grow(3), 0, 5, Skin.Focus with { A = warm });
-                float beat = Deck.Still ? 0.5f : 0.5f - 0.5f * MathF.Cos(Clock * MathF.PI);
-                using var over = canvas.Group(area.GetCenter().X, area.GetCenter().Y, 1 + warm * (0.05f + 0.19f * beat), warm * (beat - 0.4f) * 0.13f);
-                canvas.Fill(new Rect2(-42, -38, 84, 84), 0, new Color("1a1d52"));
-                Tile(canvas, game, new Rect2(-42, -42, 84, 84), large: warm > 0.5f);
-            });
         }
     }
 

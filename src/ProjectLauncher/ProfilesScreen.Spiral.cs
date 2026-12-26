@@ -756,7 +756,7 @@ public partial class ProfilesScreen
                 return x != 0 ? Go((x < 0, _low) switch { (true, false) => "play", (true, true) => "file", (false, false) => "music", _ => "films" }) : Go((_right, y < 0) switch { (false, true) => "play", (false, false) => "file", (true, true) => "music", _ => "films" });
             (_low, _right) = (at is "file" or "films", at is "music" or "films");
             if (x != 0)
-                return x > 0 != _right && Go("settings");
+                return x > 0 != _right ? Go("settings") : !_low && _right == (Deck.Look.Corner != SpiralCorner.Left) && Go("card");
             if (y < 0 && !_low)
                 return Go("card");
             return y > 0 != _low && Go((_low, _right) switch { (false, false) => "file", (false, true) => "films", (true, false) => "play", _ => "music" });
@@ -991,17 +991,17 @@ public partial class ProfilesScreen
             canvas.Text(590, 160, game.Title, 50, Ink.OnSky, bold: true, max: 710);
             canvas.Text(590, 218, _about, 27, Ink.OnSky, max: 710);
 
-            for (int index = Math.Max(0, (int)MathF.Floor(_shown) * Columns); index < Math.Min(Games.Count, ((int)MathF.Ceiling(_shown) + Rows) * Columns); index++)
+            for (int index = Math.Max(0, Math.Min(_first, (int)MathF.Floor(_shown)) * Columns); index < Math.Min(Games.Count, (Math.Max(_first, (int)MathF.Ceiling(_shown)) + Rows) * Columns); index++)
             {
                 float line = index / Columns - _shown, seen = Math.Clamp(1 - Math.Max(-line, line - Rows + 1) * 1.6f, 0, 1);
-                if (seen <= 0.01f)
-                    continue;
                 var item = Games[index];
                 string key = "t" + index;
                 var area = new Rect2(590 + index % Columns * 152, 264 + line * 142, 124, 124);
                 bool here = index / Columns >= _first && index / Columns < _first + Rows;
                 if (here)
                     canvas.Target(key, area, item.Title, () => Deck.Launch(item), WiiCue.Start);
+                if (seen <= 0.01f)
+                    continue;
                 float warm = canvas.Warm(key, index == _at);
                 using var _ = canvas.Group(area.GetCenter().X, area.GetCenter().Y, 1 + 0.09f * warm, alpha: seen);
                 var own = new Rect2(-62, -62, 124, 124);
@@ -1089,7 +1089,7 @@ public partial class ProfilesScreen
                             Done();
                         });
                 }),
-                new("card", T("Ponerlo en la tarjeta", "Put it in the card"), () =>
+                new("keep", T("Ponerlo en la tarjeta", "Put it in the card"), () =>
                 {
                     deck.Keep(look => look with { Game = game.Id, Mode = SpiralCardMode.Game });
                     deck.Say(T("La tarjeta muestra ahora este juego.", "The card now shows this game."));

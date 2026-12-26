@@ -3574,6 +3574,11 @@ public partial class ProfilesScreen
                 await Tap(way);
                 Require(_spiral!.Canvas.Selected == to, $"{way} goes to {to} ({_spiral.Canvas.Selected})");
             }
+            // From one place, first what is straight ahead; to a side, never something of another height.
+            Rect2 middle = new(100, 100, 80, 40);
+            Require(WiiCanvas.Cost(middle, new(300, 100, 80, 40), 1, 0) < WiiCanvas.Cost(middle, new(300, 130, 80, 40), 1, 0)
+                && WiiCanvas.Cost(middle, new(200, 300, 80, 40), 1, 0) is null && WiiCanvas.Cost(middle, new(300, 300, 80, 40), 0, 1) is not null
+                && WiiCanvas.Cost(middle, new(300, 100, 80, 40), 0, 1) is null, "the arrows go to what is that way");
             foreach (var (key, page) in new[] { ("play", nameof(SpiralGames)), ("music", nameof(SpiralMusic)), ("file", nameof(SpiralFile)), ("films", nameof(SpiralFilms)), ("settings", nameof(SpiralSettings)) })
             {
                 await At(nameof(SpiralMain), null, key);

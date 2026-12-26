@@ -54,8 +54,9 @@ public partial class ProfilesScreen
             if (_page + step < 0 || _page + step >= Pages)
                 return false;
             _page += step;
-            if (Canvas.Selected.StartsWith('c'))
-                Canvas.Choose("c" + _page * 12);
+            // On the same row, by the side it comes in from; the last square is the one of a new collection.
+            if (Canvas.Selected.StartsWith('c') && int.TryParse(Canvas.Selected[1..], out int at))
+                Canvas.Choose("c" + Math.Min(_shelves!.Count - 1, _page * 12 + at % 12 / 4 * 4 + (step < 0 ? 3 : 0)));
             return true;
         }
 
@@ -182,7 +183,7 @@ public partial class ProfilesScreen
                 return false;
             _page += step;
             if (At >= 0)
-                Canvas.Choose("v" + _page * 6);
+                Canvas.Choose("v" + Math.Min(_videos.Count - 1, _page * 6 + Math.Max(0, At) % 6 / 3 * 3 + (step < 0 ? 2 : 0)));
             return true;
         }
 

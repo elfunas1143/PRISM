@@ -270,13 +270,15 @@ public partial class ProfilesScreen
         /// <summary>The video in its place, or its picture.</summary>
         protected void Picture(WiiCanvas canvas, Rect2 place, float radius = 0, float edge = 5)
         {
+            // Behind everything it is only for the mouse: the buttons over it do the same.
+            bool under = place == canvas.Full;
             float warm = canvas.Warm("video", canvas.Target("video", place, _playing ? T("Pantalla completa", "Full screen") : T("Reproducir", "Play"), () =>
             {
                 if (Going)
                     Expand();
                 else
                     Play(_at);
-            }));
+            }, mouse: under));
             canvas.Fill(place, radius, Colors.Black);
             if (Going && Video.Texture is { } picture)
                 canvas.Fit(picture, place);

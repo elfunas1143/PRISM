@@ -33,6 +33,7 @@
     # spiralmenus: ajustes, fondo en espiral, noche, menú lateral y elección de interfaces (cinco).
     # console-spectrum, console-towers, console-cube, console-plaza, console-ship y console-bubbles: las interfaces de consola (trece o catorce cada una).
     # console-players-1, -2 y -3: los reproductores de música de las interfaces de consola y la ventana de R3 sobre cada una (se pueden generar a la vez).
+    # console-paths-1 a -5: recorre con mando y flechas todas las páginas de las interfaces de consola y anota a dónde lleva cada dirección (tools/paths.py lo analiza).
     # Todos con el arte de prueba de Hades.
     [string]$Set = '',
     # Con el launcher ya compilado: permite varias galerías a la vez.

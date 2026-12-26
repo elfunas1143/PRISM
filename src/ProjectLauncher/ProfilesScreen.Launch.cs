@@ -160,7 +160,9 @@ public partial class ProfilesScreen
     private static readonly bool ControllerSmoke = OS.GetCmdlineUserArgs().Any(argument => argument == "--controller-smoke" || argument.StartsWith("prisma-trailer-", StringComparison.Ordinal));
 
     /// <summary>Controller input goes nowhere while another application has the focus.</summary>
-    internal static bool ControllerHeldBack => !ApplicationFocused && !ControllerSmoke;
+    internal static bool ControllerHeldBack => !ApplicationFocused && !ControllerSmoke && !_walkingPaths;
+    /// <summary>The check of the ways through the pages runs several windows at once.</summary>
+    private static bool _walkingPaths;
 
     public override void _Notification(int what)
     {
