@@ -288,7 +288,7 @@ public sealed class ShelfTests : IDisposable
     public void LayoutKeepsRealSizesAndSharesWidthAndHeight()
     {
         var (database, profile, games) = Library();
-        // A Big Box among PlayStation jewel cases sets the common height; Windows gets the digital booklet.
+        // A Big Box among PlayStation jewel cases sets the common height.
         database.PhysicalFormats.Choose(games["Beta"], "pc-bigbox");
         var rows = database.Shelves.Rows(profile);
         var layout = ShelfLayout.Build(rows, database.PhysicalFormats.AssignMany(database.Library.ListAll(profile)));
@@ -309,7 +309,11 @@ public sealed class ShelfTests : IDisposable
         Assert.Equal((1, 2), layout.Visible(0, playstation.Slots[1].X + 1, 600));
         Assert.Equal((0, -1), layout.Visible(0, 600, 700));
         Assert.Equal(2, layout.Nearest(0, 600));
-        // The Windows game gets the digital booklet, which stands face out at its real size.
+        // PC games default to a DVD case. An explicitly chosen booklet stands face out.
+        var dvd = layout.Lines[1].Slots[0];
+        Assert.Equal((false, 14f, 190f, 135f), (dvd.FaceOut, dvd.Thickness, dvd.Height, dvd.Depth));
+        database.PhysicalFormats.Choose(games["Delta"], PhysicalFormats.PcFormatKey(PcPresentation.Booklet));
+        layout = ShelfLayout.Build(rows, database.PhysicalFormats.AssignMany(database.Library.ListAll(profile)));
         Assert.Equal((true, 100f, 150f, 1.2f), (layout.Lines[1].Slots[0].FaceOut, layout.Lines[1].Slots[0].Thickness,
             layout.Lines[1].Slots[0].Height, layout.Lines[1].Slots[0].Depth));
         Assert.Equal(0, layout.Nearest(1, 600));

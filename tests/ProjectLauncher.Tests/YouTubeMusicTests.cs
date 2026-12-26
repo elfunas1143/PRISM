@@ -520,7 +520,8 @@ public sealed class YouTubeMusicTests : IDisposable
             connection.Open();
             using (var transaction = connection.BeginTransaction(deferred: false))
             {
-                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 6);
+                // Version 45 adds game_title and game_platform and fills them from game_soundtracks.
+                LauncherDatabase.Migrate(connection, transaction, 44);
                 transaction.Commit();
             }
             using var rows = new Microsoft.Data.Sqlite.SqliteCommand("""

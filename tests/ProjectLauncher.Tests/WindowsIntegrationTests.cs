@@ -88,7 +88,7 @@ public sealed class WindowsIntegrationTests : IDisposable
         var snapshot = system.Snapshot();
         Assert.InRange(snapshot.CpuPercent, 0, 100);
         Assert.True(snapshot.MemoryTotal > 0 && snapshot.MemoryUsed > 0 && snapshot.MemoryUsed <= snapshot.MemoryTotal);
-        Assert.Equal(WindowsSystem.Pages.Keys.Order(), new[] { "bluetooth", "display", "mixer", "network", "notifications", "power", "sound" });
+        Assert.Equal(WindowsSystem.Pages.Keys.Order(), new[] { "bluetooth", "clock", "display", "mixer", "network", "notifications", "power", "sound" });
     }
 
     [Fact]

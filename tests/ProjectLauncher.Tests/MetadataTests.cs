@@ -317,103 +317,28 @@ public sealed class MetadataTests : IDisposable
     public async Task ExpandedDetailsReadLegacyJsonAndPreserveAnExplicitClearThroughApprovalAndBackup()
     {
         string path = PathTo("data.sqlite");
-        var database = new LauncherDatabase(path);
-        database.Profiles.CreateAndActivate("Perfil", Settings);
-        long id = Import(database, "Legacy");
-        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False"))
+        const long id = 1;
+        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=True"))
         {
             connection.Open();
-            using (var legacy = connection.CreateCommand())
+            using (var transaction = connection.BeginTransaction(deferred: false))
             {
-                legacy.CommandText = """
-                    ALTER TABLE profiles DROP COLUMN spiral_tutorial;
-                    DROP TABLE spiral_preferences;
-                    ALTER TABLE profiles DROP COLUMN interface_all;
-                    ALTER TABLE profiles DROP COLUMN interface_first;
-                    ALTER TABLE profiles DROP COLUMN wii_tutorial;
-                    DROP TABLE wii_preferences;
-                    DROP TABLE wii_channels;
-                    DROP TABLE wii_notes;
-                    ALTER TABLE profiles DROP COLUMN interface_set;
-                    ALTER TABLE profiles DROP COLUMN interface_startup;
-                    ALTER TABLE profiles DROP COLUMN panel_tutorial;
-                    DROP TABLE panel_preferences;
-                    DROP TABLE graphics_preferences;
-                    DROP TABLE sound_preferences;
-                    ALTER TABLE profiles DROP COLUMN avatar_image;
-                    ALTER TABLE profiles DROP COLUMN avatar_preset;
-                    DROP TABLE game_display_platforms;
-                    DROP TABLE game_artwork_locks;
-                    ALTER TABLE game_media DROP COLUMN source_provider;
-                    ALTER TABLE game_media DROP COLUMN source_image;
-                    ALTER TABLE game_media DROP COLUMN source_label;
-                    DROP TABLE artwork_providers;
-                    DROP TABLE control_shortcuts;
-                    DROP TABLE package_choices;
-                    DROP TABLE community_packages;
-                    DROP TABLE external_apps;
-                    DROP TABLE windows_preferences;
-                    DROP TABLE video_preferences;
-                    DROP TABLE game_videos;
-                    DROP TABLE game_soundtracks;
-                    DROP TABLE music_plays;
-                    DROP TABLE music_playlist_tracks;
-                    DROP TABLE music_playlists;
-                    DROP TABLE music_favorite_tracks;
-                    DROP TABLE music_favorite_albums;
-                    DROP TABLE music_tracks;
-                    DROP TABLE music_albums;
-                    DROP TABLE music_preferences;
-                    DROP TABLE xmb_game_representations;
-                    DROP TABLE xmb_preferences;
-                    DROP TABLE shelf_logos;
-                    DROP TABLE shelf_decorations;
-                    DROP TABLE shelf_game_positions;
-                    DROP TABLE shelf_rows;
-                    DROP TABLE user_collection_games;
-                    DROP TABLE user_collections;
-                    DROP TABLE shelf_preferences;
-                    DROP TABLE manual_positions;
-                    DROP TABLE game_physical_dimensions;
-                    DROP TABLE game_physical_formats;
-                    DROP TABLE grid_game_icons;
-                    DROP TABLE grid_folder_games;
-                    DROP TABLE grid_cells;
-                    DROP TABLE grid_folders;
-                    DROP TABLE grid_widgets;
-                    DROP TABLE grid_preferences;
-                    DROP TABLE game_emulator_arguments;
-                    DROP TABLE game_emulator_choice;
-                    DROP TABLE emulator_platforms;
-                    DROP TABLE emulators;
-                    DROP TABLE game_sessions;
-                    DROP TABLE resource_storage_settings;
-                    DROP TABLE artwork_region_overrides;
-                    DROP TABLE artwork_preferences;
-                    ALTER TABLE game_media DROP COLUMN commons_page;
-                    ALTER TABLE resource_downloads DROP COLUMN commons_page;
-                    ALTER TABLE resource_downloads DROP COLUMN commons_sha1;
-                    DROP TABLE epic_installations;
-                    DROP TABLE epic_scan_settings;
-                    DROP TABLE profile_game_preferences;
-                    DROP TABLE game_metadata;
-                    CREATE TABLE game_metadata (
-                        game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
-                        details TEXT NOT NULL,
-                        manual_fields INTEGER NOT NULL CHECK(manual_fields BETWEEN 0 AND 127),
-                        match_source TEXT
-                    );
-                    PRAGMA user_version=11;
-                    """;
-                legacy.ExecuteNonQuery();
+                // Version 11 is the last schema before the metadata field mask was expanded.
+                LauncherDatabase.Migrate(connection, transaction, 11);
+                transaction.Commit();
             }
             using var command = connection.CreateCommand();
-            command.CommandText = "INSERT INTO game_metadata(game_id,details,manual_fields) VALUES($id,$json,2);";
+            command.CommandText = """
+                INSERT INTO games(id, source, location, location_key, title, title_key, platform, platform_key, edition, edition_key)
+                    VALUES($id, 3, 'https://example.test/legacy', 'https://example.test/legacy', 'Legacy', 'legacy', 'Cloud', 'cloud', '', '');
+                INSERT INTO game_metadata(game_id,details,manual_fields) VALUES($id,$json,2);
+                """;
             command.Parameters.AddWithValue("$id", id);
             command.Parameters.AddWithValue("$json", """{"OriginalTitle":"","Description":"Original","ReleaseYear":"","Developer":"","Publisher":"","Genre":"","Platforms":""}""");
             command.ExecuteNonQuery();
         }
-        database = new LauncherDatabase(path);
+        var database = new LauncherDatabase(path);
+        database.Profiles.CreateAndActivate("Perfil", Settings);
 
         Assert.Equal("", database.Metadata.GetDetails(id).Franchise);
         Assert.Throws<ArgumentException>(() => database.Metadata.EditBatch([id], MetadataField.ReleaseDate, "2021-02-29"));
