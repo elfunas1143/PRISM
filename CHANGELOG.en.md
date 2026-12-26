@@ -9,13 +9,13 @@ Earlier versions are listed in the [Spanish changelog](CHANGELOG.md).
 **PRISM goes from three interfaces to twelve, with nine new ones inspired by classic consoles.**
 
 ### Nine new interfaces
-- **Panel X** (original Xbox): a green orb and screens you travel to.
+- **Dashboard X** (original Xbox): a green orb and screens you travel to.
 - **Channels** (Wii): every game is an animated channel you can move around.
 - **Spiral** (Dreamcast): your games spin like discs, and a card in the corner can be a clock, a pet or a minigame.
 - **Spectrum** (PlayStation): a memory card with your games and a viewer that moves with the music.
 - **Towers** (PlayStation 2): a city where every game is a tower, taller the more you play.
 - **Cube** (GameCube): a glass cube and a calendar of what you played each day.
-- **Plaza** (Wii U): a square full of people around your games.
+- **Square** (Wii U): a square full of people around your games.
 - **Ship** (Saturn): a journey where every game is a planet.
 - **Bubbles** (PlayStation Vita): your games in bubbles and a lock screen.
 

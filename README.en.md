@@ -49,7 +49,7 @@ Each one has its own menu, music player, trailers and start animation.
 
 <table>
 <tr>
-<td width="33%" valign="top"><img src="docs/screenshots/en/panel.jpg" alt="Panel X"><br><b>Panel X</b> · original Xbox<br>A green orb and screens you travel to.</td>
+<td width="33%" valign="top"><img src="docs/screenshots/en/panel.jpg" alt="Dashboard X"><br><b>Dashboard X</b> · original Xbox<br>A green orb and screens you travel to.</td>
 <td width="33%" valign="top"><img src="docs/screenshots/en/channels.jpg" alt="Channels"><br><b>Channels</b> · Wii<br>Every game is an animated channel.</td>
 <td width="33%" valign="top"><img src="docs/screenshots/en/spiral.jpg" alt="Spiral"><br><b>Spiral</b> · Dreamcast<br>Your games spin like discs, with a card that can be a clock, a pet or a minigame.</td>
 </tr>
@@ -59,7 +59,7 @@ Each one has its own menu, music player, trailers and start animation.
 <td width="33%" valign="top"><img src="docs/screenshots/en/cube.jpg" alt="Cube"><br><b>Cube</b> · GameCube<br>A glass cube and a calendar of what you played each day.</td>
 </tr>
 <tr>
-<td width="33%" valign="top"><img src="docs/screenshots/en/plaza.jpg" alt="Plaza"><br><b>Plaza</b> · Wii U<br>A square full of people around your games.</td>
+<td width="33%" valign="top"><img src="docs/screenshots/en/plaza.jpg" alt="Square"><br><b>Square</b> · Wii U<br>A square full of people around your games.</td>
 <td width="33%" valign="top"><img src="docs/screenshots/en/ship.jpg" alt="Ship"><br><b>Ship</b> · Saturn<br>A journey where every game is a planet.</td>
 <td width="33%" valign="top"><img src="docs/screenshots/en/bubbles.jpg" alt="Bubbles"><br><b>Bubbles</b> · PlayStation Vita<br>Your games in bubbles and a lock screen you peel off.</td>
 </tr>
