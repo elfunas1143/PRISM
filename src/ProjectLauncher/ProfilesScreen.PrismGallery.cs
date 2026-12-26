@@ -52,7 +52,7 @@ public partial class ProfilesScreen
                 await Shot("indice", 1.6);
                 CloseAllWindows();
             }
-            bool invented = group == "readme" || group.StartsWith("trailer-", StringComparison.Ordinal);
+            bool invented = group.StartsWith("readme", StringComparison.Ordinal) || group.StartsWith("trailer-", StringComparison.Ordinal);
             string owner = invented ? "Vega" : "Funas";
             foreach (var (name, avatar) in new[] { ("Alex", ""), ("Dani", "controller"), (owner, "music"), (invented ? "Sam" : "Invitado", "") })
             {
@@ -92,6 +92,8 @@ public partial class ProfilesScreen
             }
             if (group == "readme")
                 await RunReadmeGallery(art, profile, Game, Shot, Wait, Press);
+            else if (group == "readme-interfaces")
+                await RunReadmeInterfaces(art, profile, Game, Shot);
             else if (group.StartsWith("trailer-", StringComparison.Ordinal))
                 await RunTrailer(art, group["trailer-".Length..], profile, Game);
             else

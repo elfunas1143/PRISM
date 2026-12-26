@@ -17,9 +17,9 @@ Entra en **[la última versión](../../releases/latest)** y elige una de estas d
 
 PRISM no incluye juegos ni emuladores. Puedes ver las novedades en el [registro de cambios](CHANGELOG.md) y aprender a usarlo en la [guía de usuario](docs/USER_GUIDE.md).
 
-## Tres formas de ver tu colección
+## Doce formas de ver tu colección
 
-Elige la que más te guste y cambia cuando quieras. Tus juegos son los mismos en las tres.
+Elige la que más te guste y cambia cuando quieras. Tus juegos son los mismos en todas.
 
 ### Cuadrícula
 Tus juegos en iconos grandes, con la imagen del que tienes seleccionado.
@@ -44,6 +44,29 @@ Un menú inspirado en el de PlayStation 3, con sus categorías y sus ondas.
 
 ![XMB](docs/screenshots/xmb.jpg)
 
+### Nueve interfaces inspiradas en consolas
+Cada una tiene su propio menú, su reproductor de música, sus tráileres y su animación de inicio.
+
+<table>
+<tr>
+<td width="33%" valign="top"><img src="docs/screenshots/panel.jpg" alt="Panel X"><br><b>Panel X</b> · primera Xbox<br>Un orbe verde y pantallas a las que viajas.</td>
+<td width="33%" valign="top"><img src="docs/screenshots/channels.jpg" alt="Canales"><br><b>Canales</b> · Wii<br>Cada juego es un canal animado.</td>
+<td width="33%" valign="top"><img src="docs/screenshots/spiral.jpg" alt="Espiral"><br><b>Espiral</b> · Dreamcast<br>Tus juegos giran como discos, con una tarjeta que hace de reloj, mascota o minijuego.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="docs/screenshots/spectrum.jpg" alt="Espectro"><br><b>Espectro</b> · PlayStation<br>Una tarjeta de memoria con tus juegos y un visor que se mueve con la música.</td>
+<td width="33%" valign="top"><img src="docs/screenshots/towers.jpg" alt="Torres"><br><b>Torres</b> · PlayStation 2<br>Una ciudad donde cada torre es un juego: cuanto más juegas, más alta.</td>
+<td width="33%" valign="top"><img src="docs/screenshots/cube.jpg" alt="Cubo"><br><b>Cubo</b> · GameCube<br>Un cubo de cristal y un calendario con lo que has jugado cada día.</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><img src="docs/screenshots/plaza.jpg" alt="Plaza"><br><b>Plaza</b> · Wii U<br>Una plaza llena de gente alrededor de tus juegos.</td>
+<td width="33%" valign="top"><img src="docs/screenshots/ship.jpg" alt="Nave"><br><b>Nave</b> · Saturn<br>Un viaje donde cada juego es un planeta.</td>
+<td width="33%" valign="top"><img src="docs/screenshots/bubbles.jpg" alt="Burbujas"><br><b>Burbujas</b> · PlayStation Vita<br>Tus juegos en burbujas y una pantalla de bloqueo que se despega.</td>
+</tr>
+</table>
+
+En los ajustes de cada una puedes cambiar los colores, el fondo y los sonidos. Las animaciones de inicio se pueden desactivar.
+
 ## Tus juegos
 
 ### Todo en una biblioteca
@@ -63,7 +86,7 @@ Gira la caja de cada juego, ábrela y saca el disco o el cartucho.
 
 ## Música y vídeos
 
-Escucha tu música y las bandas sonoras de tus juegos sin salir de PRISM. Puedes usar tus propios archivos o añadir música desde YouTube.
+Escucha tu música y las bandas sonoras de tus juegos sin salir de PRISM. Puedes usar tus propios archivos o añadir música desde YouTube. Pulsa R3 en el mando, o F5 en el teclado, para controlarla desde cualquier interfaz.
 
 ![Biblioteca de música](docs/screenshots/music.jpg)
 
@@ -92,4 +115,4 @@ Cada persona puede tener su propio perfil, con su avatar, sus ajustes y su tiemp
 
 ## Licencias
 
-Los componentes de terceros están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) y en la carpeta `licenses/`. Los juegos, logotipos, personajes y otras marcas que aparecen en las capturas pertenecen a sus respectivos propietarios. Los perfiles, las horas de juego y la música de las capturas son ejemplos.
+Los componentes de terceros están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) y en la carpeta `licenses/`. Los juegos, logotipos, personajes y otras marcas que aparecen en las capturas pertenecen a sus respectivos propietarios. PRISM no está afiliado a los fabricantes de consolas. Los perfiles, las horas de juego y la música de las capturas son ejemplos.

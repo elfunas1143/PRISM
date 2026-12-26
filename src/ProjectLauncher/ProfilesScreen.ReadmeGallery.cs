@@ -155,6 +155,34 @@ public partial class ProfilesScreen
         await shot("perfiles", 2);
     }
 
+    /// <summary>The interfaces after a console (-Set prisma-readme-interfaces), with the same invented profile.</summary>
+    private async Task RunReadmeInterfaces(string art, LauncherProfile profile, Func<string, GameEntry> game, Func<string, double, Task> shot)
+    {
+        PrepareReadmeGames(art, profile, game);
+        _lastInput = InputKind.Controller;
+        long chosen = game("Hollow Knight").Id;
+        foreach (var type in Enum.GetValues<LauncherInterface>().Where(type => int.PopCount((int)type) == 1))
+            _store.CompleteTutorial(profile.Id, type);
+        ShowPanel(profile);
+        await shot("panel", 3);
+        ShowWii(profile, new([deck => new WiiMenu(deck)]));
+        await shot("canales", 3);
+        ShowSpiral(profile, new([deck => new SpiralMain(deck)]));
+        await shot("espiral-menu", 3);
+        ShowSpiral(profile, new([deck => new SpiralMain(deck), deck => new SpiralGames(deck)]));
+        await shot("espiral-juegos", 3);
+        foreach (var type in LauncherInterfaces.Consoles)
+        {
+            string slug = ConsoleSlug(type);
+            ShowConsole(profile, type, new([deck => deck.Skin.Main()]));
+            await shot(slug + "-menu", 3);
+            ShowConsole(profile, type, new([deck => deck.Skin.Main(), deck => deck.Skin.Games(chosen)]));
+            await shot(slug + "-juegos", 3);
+            ShowConsole(profile, type, new([deck => deck.Skin.Main(), deck => deck.Skin.Main().Special() ?? deck.Skin.Games().Special()!]));
+            await shot(slug + "-especial", 3);
+        }
+    }
+
     /// <summary>Invented records, with drawn covers.</summary>
     private void ImportReadmeRecords()
     {

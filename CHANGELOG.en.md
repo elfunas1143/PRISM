@@ -4,6 +4,36 @@ English · [Español](CHANGELOG.md)
 
 Earlier versions are listed in the [Spanish changelog](CHANGELOG.md).
 
+## Unreleased
+
+**PRISM goes from three interfaces to twelve, with nine new ones inspired by classic consoles.**
+
+### Nine new interfaces
+- **Panel X** (original Xbox): a green orb and screens you travel to.
+- **Channels** (Wii): every game is an animated channel you can move around.
+- **Spiral** (Dreamcast): your games spin like discs, and a card in the corner can be a clock, a pet or a minigame.
+- **Spectrum** (PlayStation): a memory card with your games and a viewer that moves with the music.
+- **Towers** (PlayStation 2): a city where every game is a tower, taller the more you play.
+- **Cube** (GameCube): a glass cube and a calendar of what you played each day.
+- **Plaza** (Wii U): a square full of people around your games.
+- **Ship** (Saturn): a journey where every game is a planet.
+- **Bubbles** (PlayStation Vita): your games in bubbles and a lock screen.
+
+Turn them on in Settings › Interfaces. You can change the colours, background and sounds of each one.
+
+### Start animations
+- When you enter the XMB or one of the new interfaces, you see a start animation like the one of its console.
+- Skip it with any button, or turn it off in Settings › Interfaces.
+
+### Music and trailers
+- Every new interface has its own music player and trailer player, with full screen.
+- Press R3 on the controller, or F5 on the keyboard, to control the music from any interface.
+
+### Settings and artwork
+- Turning interfaces on or off is quicker.
+- When you choose a game's pictures, you only see the ones each interface uses.
+- Fixed a menu that was empty when opening an interface's options from Settings.
+
 ## 1.2.0 — 2026-12-24
 
 **PRISM has a new design on almost every screen, and is easier to use with a controller.**

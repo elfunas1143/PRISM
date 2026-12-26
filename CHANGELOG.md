@@ -6,60 +6,33 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ## Sin publicar
 
-### Panel X, la cuarta interfaz
-- Nueva interfaz inspirada en el panel de la primera Xbox: el orbe, las cuatro barras, la malla de fondo y cada juego en un círculo.
-- Las pantallas se abren viajando de una esfera verde a otra, y las piezas del orbe giran al moverte por el menú.
-- Tiene su propio reproductor de música, con ocho visualizadores, y de tráileres.
-- El buscador y su teclado toman el aspecto de la consola.
-- Se maneja entera con mando, teclado o ratón.
-- En Ajustes › Personalizar puedes cambiar el color, el emblema del orbe (la equis o el prisma de PRISM en verde), el movimiento del fondo y los sonidos.
+**PRISM pasa de tres a doce interfaces, con nueve nuevas inspiradas en consolas clásicas.**
 
-### Canales, la quinta interfaz
-- Nueva interfaz inspirada en el menú de la Wii: cada juego es un canal que se anima en su cuadro y crece hasta llenar la pantalla al abrirlo.
-- Los canales se animan con el fondo, la portada y el logo de cada juego. En los ajustes eliges qué se muestra en el cuadro y qué al abrir el canal.
-- En cada juego puedes cambiar lo que muestra su canal, qué parte del fondo se ve y cómo aparece el logo, con diez animaciones.
-- Con el ratón, el cursor es la manita de la Wii. Los canales se pueden mover de sitio.
-- El menú lateral toma el aspecto del menú HOME.
-- Tiene canales de música y vídeos, colecciones y un tablón con tu actividad y tus notas.
-- En el Canal Música cada disco y cada playlist es un canal, y lo que suena se ve en un televisor.
-- Puedes cambiar el color, el fondo, el reloj, la animación, los sonidos y la manita.
+### Nueve interfaces nuevas
+- **Panel X** (primera Xbox): un orbe verde y pantallas a las que viajas.
+- **Canales** (Wii): cada juego es un canal animado que puedes cambiar de sitio.
+- **Espiral** (Dreamcast): tus juegos giran como discos, y una tarjeta en la esquina hace de reloj, mascota o minijuego.
+- **Espectro** (PlayStation): una tarjeta de memoria con tus juegos y un visor que se mueve con la música.
+- **Torres** (PlayStation 2): una ciudad donde cada juego es una torre, más alta cuanto más juegas.
+- **Cubo** (GameCube): un cubo de cristal y un calendario con lo que has jugado cada día.
+- **Plaza** (Wii U): una plaza llena de gente alrededor de tus juegos.
+- **Nave** (Saturn): un viaje donde cada juego es un planeta.
+- **Burbujas** (PlayStation Vita): tus juegos en burbujas y una pantalla de bloqueo.
 
-### Espiral, la sexta interfaz
-- Nueva interfaz inspirada en el menú de la Dreamcast: cinco iconos sobre un cielo de ondas para jugar, oír música, ver tráileres, abrir Archivo y cambiar los ajustes.
-- Tus juegos aparecen en una cuadrícula y el elegido gira a su lado como un disco.
-- En Archivo eliges qué hace la tarjeta: reloj, horas de un juego, mascota, minijuego o música. La tarjeta se queda en la esquina de todas las ventanas haciendo eso.
-- Puedes ver la tarjeta en grande desde cualquier ventana, menos la de tráileres, y jugar al minijuego.
-- En el reproductor de música, tus discos giran en un anillo alrededor del elegido.
-- Los tráileres se pueden ver a pantalla completa.
-- Puedes cambiar el color, el dibujo y el movimiento del fondo, la tarjeta, el reloj y los sonidos.
+Actívalas en Ajustes › Interfaces. En cada una puedes cambiar los colores, el fondo y los sonidos.
 
 ### Animaciones de inicio
-- Al entrar en la XMB o en cualquier interfaz de consola se ve el arranque de esa consola, recreado con su sonido y con el nombre PRISM.
-- Cualquier botón la salta. Se desactivan en Ajustes › Interfaces, y tampoco salen con «Reducir movimiento».
+- Al entrar en la XMB o en una de las nuevas, verás una animación de inicio como la de su consola.
+- Se salta con cualquier botón y se puede desactivar en Ajustes › Interfaces.
 
-### Seis interfaces de consola
-- **Espectro**, inspirada en la PlayStation: bandas de colores, una tarjeta de memoria para tus juegos y un visor con cinco efectos que se mueven con la música. Tiene menú azul y menú gris.
-- **Torres**, inspirada en la PlayStation 2: las luces que giran, los juegos flotando en la niebla y una ciudad donde cada juego es una torre, más alta cuantas más horas has jugado.
-- **Cubo**, inspirada en la GameCube: un cubo de cristal con tus secciones en sus caras, y un calendario con lo que has jugado cada día.
-- **Plaza**, inspirada en la Wii U: tus juegos en cuadros, un inicio rápido con los últimos y una plaza llena de gente alrededor de ellos.
-- **Nave**, inspirada en la Saturn: el tablero de una nave y un viaje donde cada juego es un planeta.
-- **Burbujas**, inspirada en la PlayStation Vita: tus juegos en burbujas, una ventana para cada uno que se despega por la esquina y una pantalla de bloqueo.
-- Cada una tiene un reproductor de música con su propio aspecto, y uno de tráileres con pantalla completa.
-- En los ajustes de cada una cambias el color, el fondo, el movimiento, el reloj y los sonidos.
-- Con el mando o las flechas, cada dirección lleva a lo que se ve hacia ese lado, también al moverte deprisa.
-- En Torres, la imagen de cada juego se ve entera, sin recortes.
+### Música y tráileres
+- Cada interfaz nueva tiene su propio reproductor de música y de tráileres, con pantalla completa.
+- Pulsa R3 en el mando, o F5 en el teclado, para controlar la música desde cualquier interfaz.
 
-### Música en las interfaces
-- El panel rápido de música (R3 o F5) se abre en todas las interfaces, con el aspecto de cada una: lo que suena, la cola y tu música.
-- Desde Canales en adelante, los reproductores comparten las mismas secciones y botones: LB y RB cambian de sección, X pone o pausa la música e Y abre las opciones.
-- En ellos puedes adelantar la canción, repetir, mezclar, marcar favoritas, crear playlists y ordenar la cola.
-
-### Recursos
-- Al ver solo las partes de una interfaz, todas muestran toda la caja (portada, contraportada, lomo y disco) y ya no aparecen imágenes que esa interfaz no usa.
-
-### Ajustes
-- «Activar o desactivar interfaces» muestra solo las interfaces, sin pasar por los demás pasos del perfil.
-- Corregido: las opciones de la interfaz, abiertas desde Ajustes, llevaban a un menú vacío.
+### Ajustes y recursos
+- Es más rápido activar o desactivar interfaces.
+- Al elegir las imágenes de un juego, solo aparecen las que usa cada interfaz.
+- Corregido un menú que salía vacío al abrir las opciones de una interfaz desde Ajustes.
 
 ## 1.2.0 — 2026-12-24
 
