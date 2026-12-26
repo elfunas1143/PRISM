@@ -6,33 +6,25 @@ Earlier versions are listed in the [Spanish changelog](CHANGELOG.md).
 
 ## Unreleased
 
-**PRISM goes from three interfaces to twelve, with nine new ones inspired by classic consoles.**
+## 2.0.0 — 2026-12-26
 
-### Nine new interfaces
-- **Dashboard X** (original Xbox): a green orb and screens you travel to.
-- **Channels** (Wii): every game is an animated channel you can move around.
-- **Spiral** (Dreamcast): your games spin like discs, and a card in the corner can be a clock, a pet or a minigame.
-- **Spectrum** (PlayStation): a memory card with your games and a viewer that moves with the music.
-- **Towers** (PlayStation 2): a city where every game is a tower, taller the more you play.
-- **Cube** (GameCube): a glass cube and a calendar of what you played each day.
-- **Square** (Wii U): a square full of people around your games.
-- **Ship** (Saturn): a journey where every game is a planet.
-- **Bubbles** (PlayStation Vita): your games in bubbles and a lock screen.
+PRISM now has twelve interfaces, up from three. Turn on the nine new ones in Settings › Interfaces and customise their colours, backgrounds and sounds.
 
-Turn them on in Settings › Interfaces. You can change the colours, background and sounds of each one.
+- **Dashboard X** (Xbox) takes you from screen to screen through a green orb.
+- **Channels** (Wii) turns each game into an animated channel you can move.
+- **Spiral** (Dreamcast) shows your games as spinning discs, with a clock, pet or minigame in the corner.
+- **Spectrum** (PlayStation) gathers your games on a memory card and shows animations that move to the music.
+- **Towers** (PlayStation 2) builds a city where each tower grows as you play.
+- **Cube** (GameCube) shows a glass cube and a calendar of what you played each day.
+- **Square** (Wii U) brings a crowd together around your games.
+- **Ship** (Saturn) turns each game into a planet.
+- **Bubbles** (PlayStation Vita) puts your games in bubbles and includes a lock screen.
 
-### Start animations
-- When you enter the XMB or one of the new interfaces, you see a start animation like the one of its console.
-- Skip it with any button, or turn it off in Settings › Interfaces.
+The XMB and all nine new interfaces have startup animations. Press any button to skip them or turn them off in Settings › Interfaces.
 
-### Music and trailers
-- Every new interface has its own music player and trailer player, with full screen.
-- Press R3 on the controller, or F5 on the keyboard, to control the music from any interface.
+Each new interface has its own full-screen music and trailer player. Press R3 on your controller or F5 on your keyboard to control music from any interface.
 
-### Settings and artwork
-- Turning interfaces on or off is quicker.
-- When you choose a game's pictures, you only see the ones each interface uses.
-- Fixed a menu that was empty when opening an interface's options from Settings.
+Turning interfaces on and off is faster. When choosing pictures for a game, you only see the ones each interface uses. We also fixed a menu that appeared empty in Settings.
 
 ## 1.2.0 — 2026-12-24
 

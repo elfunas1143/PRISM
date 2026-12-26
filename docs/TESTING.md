@@ -21,7 +21,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `Test.ps1 -NoController` | Solo las pruebas .NET. |
 | `Test.ps1` | Batería .NET completa (excepto `Category=Live`) y regresión sin ventana. |
 | `Test.ps1 -Desktop` | Además, regresión en ventana real y comprobación de Windows y WebView2 (`tools/WindowsProbe`). `-ControllerTimeoutMinutes` (30 por defecto) corta un bloqueo. |
-| `Package.ps1` | Exporta el portable a `build/portable-<hash>` y comprueba el arranque, el motor, la carga de los cinco PNG de los relojes y la regresión con mando sobre el propio ejecutable. |
+| `Package.ps1 [-Public]` | Exporta el portable a `build/portable-<hash>` y comprueba el arranque, el motor, las ilustraciones de los relojes y la regresión con mando. Para GitHub usa `-Public`, que excluye las grabaciones personales y conserva los efectos propios de PRISM. |
 | `Installer.ps1` / `InstallerTest.ps1` | Compila el instalador y lo instala, actualiza y desinstala **de verdad** para el usuario. |
 | `YouTubeLive.ps1` | Música y vídeo contra YouTube real (contenido CC BY). |
 | `ProvidersLive.ps1 [-Filter X]` | Pruebas `Category=Live` contra Commons, MusicBrainz/CAA, LaunchBox (descarga ~110 MB), Bing y respuestas sin clave de SteamGridDB y Discogs. `-Filter MusicArtworkLiveTests`: arte musical real (MusicBrainz/CAA, iTunes, Deezer, TheAudioDB, álbum inexistente y claves incorrectas de Discogs y Fanart.tv); tarda varios minutos si MusicBrainz está saturado. |

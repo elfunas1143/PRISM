@@ -20,6 +20,11 @@ if (!$Portable) {
         Where-Object { Test-Path (Join-Path $_.FullName 'PRISM.exe') } | Select-Object -First 1 -ExpandProperty FullName
 }
 if (!$Portable) { throw 'No hay un portable de PRISM; ejecuta Package.ps1.' }
+if ($Publish) {
+    $privateAudio = Get-ChildItem -LiteralPath $Portable -Directory -Filter 'personal-*' |
+        Where-Object { $_.Name -ne 'personal-clock-art' }
+    if ($privateAudio) { throw 'El portable contiene sonidos personales. Ejecuta Package.ps1 -Public.' }
+}
 $setup = Join-Path $BuildRoot "PRISM-Setup-$version.exe"
 if (!(Test-Path -LiteralPath $setup) -or (Get-Item $setup).LastWriteTime -lt (Get-Item $Portable).LastWriteTime) {
     $setup = & "$PSScriptRoot/Installer.ps1" -Portable $Portable | Select-Object -Last 1
@@ -41,7 +46,7 @@ if ($Publish) {
     # Common.ps1 points APPDATA at .tools: gh keeps its sign-in in the real one.
     if (!$env:GH_CONFIG_DIR) { $env:GH_CONFIG_DIR = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'GitHub CLI' }
     $body = if ($Notes) { $Notes } else { "PRISM $version" }
-    Invoke-Checked $gh @('release', 'create', "v$version", '--repo', $repository, '--title', "PRISM $version", '--notes', $body,
+    Invoke-Checked $gh @('release', 'create', "v$version", '--target', 'main', '--repo', $repository, '--title', "PRISM $version", '--notes', $body,
         $zip, (Join-Path $release (Split-Path -Leaf $setup)), $feed)
     Write-Output "Publicada: https://github.com/$repository/releases/tag/v$version"
 }

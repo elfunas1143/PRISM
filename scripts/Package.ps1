@@ -1,4 +1,5 @@
-﻿. "$PSScriptRoot/Common.ps1"
+﻿param([switch]$Public)
+. "$PSScriptRoot/Common.ps1"
 $clockArtFiles = @(Get-ClockArtFiles (Join-Path $BuildRoot 'personal-clock-art'))
 & "$PSScriptRoot/Setup.ps1" -ExportTemplates
 $export = Join-Path $BuildRoot "portable-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
@@ -38,27 +39,29 @@ try {
     # Third-party notices and license texts go next to the program; the engine writes its own licenses.
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'THIRD_PARTY_NOTICES.md') -Destination $export
     Copy-Item -Recurse -LiteralPath (Join-Path $ProjectRoot 'licenses') -Destination $export
-    # Local personal effects only. Never include them in a public distribution.
-    $personal = Join-Path $BuildRoot 'personal-xmb'
-    if (Test-Path -LiteralPath $personal -PathType Container) {
-        $target = New-Item -ItemType Directory -Path (Join-Path $export 'personal-xmb')
-        foreach ($effect in 'cursor.ogg', 'confirm.ogg', 'back.ogg', 'boot.wav') {
-            Copy-Item -LiteralPath (Join-Path $personal $effect) -Destination $target.FullName
+    if (!$Public) {
+        # Local personal effects only. Never include them in a public distribution.
+        $personal = Join-Path $BuildRoot 'personal-xmb'
+        if (Test-Path -LiteralPath $personal -PathType Container) {
+            $target = New-Item -ItemType Directory -Path (Join-Path $export 'personal-xmb')
+            foreach ($effect in 'cursor.ogg', 'confirm.ogg', 'back.ogg', 'boot.wav') {
+                Copy-Item -LiteralPath (Join-Path $personal $effect) -Destination $target.FullName
+            }
         }
-    }
-    $personalPanel = Join-Path $BuildRoot 'personal-panel'
-    if (Test-Path -LiteralPath $personalPanel -PathType Container) {
-        Copy-Item -Recurse -LiteralPath $personalPanel -Destination $export
-    }
-    foreach ($console in 'spiral', 'spectrum', 'towers', 'cube', 'plaza', 'ship', 'bubbles') {
-        $personalConsole = Join-Path $BuildRoot "personal-$console"
-        if (Test-Path -LiteralPath $personalConsole -PathType Container) {
-            Copy-Item -Recurse -LiteralPath $personalConsole -Destination $export
+        $personalPanel = Join-Path $BuildRoot 'personal-panel'
+        if (Test-Path -LiteralPath $personalPanel -PathType Container) {
+            Copy-Item -Recurse -LiteralPath $personalPanel -Destination $export
         }
-    }
-    $personalWii = Join-Path $BuildRoot 'personal-wii'
-    if (Test-Path -LiteralPath $personalWii -PathType Container) {
-        Copy-Item -Recurse -LiteralPath $personalWii -Destination $export
+        foreach ($console in 'spiral', 'spectrum', 'towers', 'cube', 'plaza', 'ship', 'bubbles') {
+            $personalConsole = Join-Path $BuildRoot "personal-$console"
+            if (Test-Path -LiteralPath $personalConsole -PathType Container) {
+                Copy-Item -Recurse -LiteralPath $personalConsole -Destination $export
+            }
+        }
+        $personalWii = Join-Path $BuildRoot 'personal-wii'
+        if (Test-Path -LiteralPath $personalWii -PathType Container) {
+            Copy-Item -Recurse -LiteralPath $personalWii -Destination $export
+        }
     }
     # The character avatars (catalog.json and its WebP pictures) ship next to the program, apart from the user's data,
     # so they work offline from the first start and clearing caches never removes them. The controller check below

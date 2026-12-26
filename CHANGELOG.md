@@ -6,33 +6,25 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ## Sin publicar
 
-**PRISM pasa de tres a doce interfaces, con nueve nuevas inspiradas en consolas clásicas.**
+## 2.0.0 — 2026-12-26
 
-### Nueve interfaces nuevas
-- **Panel X** (primera Xbox): un orbe verde y pantallas a las que viajas.
-- **Canales** (Wii): cada juego es un canal animado que puedes cambiar de sitio.
-- **Espiral** (Dreamcast): tus juegos giran como discos, y una tarjeta en la esquina hace de reloj, mascota o minijuego.
-- **Espectro** (PlayStation): una tarjeta de memoria con tus juegos y un visor que se mueve con la música.
-- **Torres** (PlayStation 2): una ciudad donde cada juego es una torre, más alta cuanto más juegas.
-- **Cubo** (GameCube): un cubo de cristal y un calendario con lo que has jugado cada día.
-- **Plaza** (Wii U): una plaza llena de gente alrededor de tus juegos.
-- **Nave** (Saturn): un viaje donde cada juego es un planeta.
-- **Burbujas** (PlayStation Vita): tus juegos en burbujas y una pantalla de bloqueo.
+PRISM pasa de tres a doce interfaces. Activa las nueve nuevas en Ajustes › Interfaces y personaliza sus colores, fondos y sonidos.
 
-Actívalas en Ajustes › Interfaces. En cada una puedes cambiar los colores, el fondo y los sonidos.
+- **Panel X** (Xbox) te lleva de una pantalla a otra a través de un orbe verde.
+- **Canales** (Wii) convierte cada juego en un canal animado que puedes mover.
+- **Espiral** (Dreamcast) muestra tus juegos como discos giratorios y tiene un reloj, una mascota o un minijuego en la esquina.
+- **Espectro** (PlayStation) reúne tus juegos en una tarjeta de memoria y muestra animaciones al ritmo de la música.
+- **Torres** (PlayStation 2) crea una ciudad donde cada torre crece a medida que juegas.
+- **Cubo** (GameCube) muestra un cubo de cristal y un calendario con lo que has jugado cada día.
+- **Plaza** (Wii U) reúne a una multitud alrededor de tus juegos.
+- **Nave** (Saturn) convierte cada juego en un planeta.
+- **Burbujas** (PlayStation Vita) muestra tus juegos en burbujas y tiene una pantalla de bloqueo.
 
-### Animaciones de inicio
-- Al entrar en la XMB o en una de las nuevas, verás una animación de inicio como la de su consola.
-- Se salta con cualquier botón y se puede desactivar en Ajustes › Interfaces.
+La XMB y las nueve interfaces nuevas tienen animaciones de inicio. Pulsa cualquier botón para saltarlas o desactívalas en Ajustes › Interfaces.
 
-### Música y tráileres
-- Cada interfaz nueva tiene su propio reproductor de música y de tráileres, con pantalla completa.
-- Pulsa R3 en el mando, o F5 en el teclado, para controlar la música desde cualquier interfaz.
+Cada interfaz nueva tiene su propio reproductor de música y tráileres a pantalla completa. Pulsa R3 en el mando o F5 en el teclado para controlar la música desde cualquier interfaz.
 
-### Ajustes y recursos
-- Es más rápido activar o desactivar interfaces.
-- Al elegir las imágenes de un juego, solo aparecen las que usa cada interfaz.
-- Corregido un menú que salía vacío al abrir las opciones de una interfaz desde Ajustes.
+Ahora puedes activar y desactivar interfaces más rápido. Al elegir imágenes para un juego, solo ves las que usa cada interfaz. También se corrigió un menú que aparecía vacío en Ajustes.
 
 ## 1.2.0 — 2026-12-24
 
